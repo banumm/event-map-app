@@ -184,9 +184,10 @@ row 13 "Запуск тестов и статус конвейера CI" "Тес
 
 # ------------------------------------------------------------------ доп. проверки (ПР3, ПР4)
 CK=$(psql_events "insert into events (id,title,description,lat,lng,starts_at,category_id,organizer_id,created_at,updated_at) select 'x','Check','x',999,0,now(),id,'o',now(),now() from categories limit 1" | head -1)
-row 14 "ПР3: ограничение целостности (lat = 999)" "Вставка отклонена CHECK-ограничением" "${CK:0:110}" "$(echo "$CK" | grep -q ck_events_lat_range && echo 1 || echo 0)"
-TX=$(docker compose exec -T events-service python verify_tx.py 2>&1 | tr -d '\r' | grep -E 'откатил|ИТОГ' | tr '\n' ' ')
-row 15 "ПР3: транзакция (verify_tx.py)" "При сбое в середине операция откатывается целиком" "${TX:0:200}" "$(echo "$TX" | grep -q 'прошли' && echo 1 || echo 0)"
+row 14 "ПР3: ограничение целостности (lat = 999)" "Вставка отклонена CHECK-ограничением" "$CK" "$(echo "$CK" | grep -q ck_events_lat_range && echo 1 || echo 0)"
+TX=$(docker compose exec -T events-service python verify_tx.py 2>&1 | tr -d '\r' | grep -E 'откатил|ИТОГ' | paste -sd ';' -)
+# Без обрезки ${TX:0:N}: в Git Bash она режет по байтам и портит кириллицу.
+row 15 "ПР3: транзакция (verify_tx.py)" "При сбое в середине операция откатывается целиком" "$TX" "$(echo "$TX" | grep -q 'прошли' && echo 1 || echo 0)"
 HASH=$(psql_users "select left(password, 30) from accounts_user where username='demo_user'")
 row 16 "ПР4: хранение пароля" "В БД только хеш" "accounts_user.password = ${HASH}…" "$(echo "$HASH" | grep -q '^argon2' && echo 1 || echo 0)"
 
