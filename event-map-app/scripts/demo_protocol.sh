@@ -191,8 +191,9 @@ HASH=$(psql_users "select left(password, 30) from accounts_user where username='
 row 16 "ПР4: хранение пароля" "В БД только хеш" "accounts_user.password = ${HASH}…" "$(echo "$HASH" | grep -q '^argon2' && echo 1 || echo 0)"
 
 # ------------------------------------------------------------------ протокол
-COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "?")
-BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
+# Корень репозитория — на уровень выше папки проекта (так и в CI, и в локальном клоне).
+COMMIT=$(git -C "$ROOT/.." rev-parse --short HEAD 2>/dev/null || echo "?")
+BRANCH=$(git -C "$ROOT/.." rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
 {
   echo "# Протокол демонстрации рабочей модели (СРС2, приложение Б)"
   echo
