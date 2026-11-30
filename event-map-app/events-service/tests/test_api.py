@@ -376,3 +376,38 @@ def test_filter_by_category_missing_in_db_returns_empty(client, org_headers, mon
     body = client.get("/events?category=lecture").get_json()
     assert body["total"] == 0
     assert body["items"] == []
+
+
+# ---------------------------------------------------------------------------
+# СРС2: сортировка списка
+# ---------------------------------------------------------------------------
+
+def test_sort_by_title_desc_and_default_by_date(client, org_headers):
+    create_event(client, org_headers, title="Альфа", starts_at="2026-12-03T10:00:00Z")
+    create_event(client, org_headers, title="Вега", starts_at="2026-12-01T10:00:00Z")
+    create_event(client, org_headers, title="Бета", starts_at="2026-12-02T10:00:00Z")
+
+    by_date = [e["title"] for e in client.get("/events").get_json()["items"]]
+    assert by_date == ["Вега", "Бета", "Альфа"]
+
+    by_title_desc = [e["title"] for e in client.get("/events?sort=-title").get_json()["items"]]
+    assert by_title_desc == ["Вега", "Бета", "Альфа"]
+
+    newest_date_first = [e["title"] for e in client.get("/events?sort=-starts_at").get_json()["items"]]
+    assert newest_date_first == ["Альфа", "Бета", "Вега"]
+
+
+def test_sort_and_pagination_do_not_overlap(client, org_headers):
+    for i in range(5):
+        create_event(client, org_headers, title=f"Событие {i}", starts_at="2026-12-01T10:00:00Z")
+    first = client.get("/events?sort=starts_at&limit=2&page=1").get_json()["items"]
+    second = client.get("/events?sort=starts_at&limit=2&page=2").get_json()["items"]
+    assert not {e["id"] for e in first} & {e["id"] for e in second}
+
+
+def test_invalid_sort_returns_400(client):
+    response = client.get("/events?sort=password")
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body["error"]["code"] == "ValidationError"
+    assert body["error"]["details"][0]["field"] == "sort"

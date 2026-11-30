@@ -122,9 +122,9 @@ def _env_float(name, default):
 LIST_PREFIX = "events:list:"
 
 
-def list_key(page, limit, category, date_from, date_to):
+def list_key(page, limit, category, date_from, date_to, sort="starts_at"):
     return f"{LIST_PREFIX}page={page}&limit={limit}&category={category or ''}" \
-           f"&from={date_from or ''}&to={date_to or ''}"
+           f"&from={date_from or ''}&to={date_to or ''}&sort={sort or 'starts_at'}"
 
 
 def event_key(event_id):

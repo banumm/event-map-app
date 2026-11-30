@@ -149,6 +149,20 @@ Django-сессии оставлены только для админ-панел
 python docs/srs1/build_presentation.py
 ```
 
+## СРС №2: итоговая демонстрация
+
+- **Демо-данные** (п. 5.3): `bash scripts/seed_demo.sh` создаёт учётки `demo_organizer`
+  (organizer) и `demo_user` (user) с паролем из `DEMO_PASSWORD`, администратор создаётся
+  при старте из `DJANGO_ADMIN_*`; 20 вымышленных мероприятий в 5 категориях —
+  `scripts/demo_events.jsonl`. Повторный запуск не дублирует данные.
+- **Пробный прогон демонстрации** (таблица 4, приложение Б):
+  `bash scripts/demo_protocol.sh` — с чистого состояния (`docker compose down -v`)
+  выполняет все 13 шагов регламента плюс проверки ограничения целостности, транзакции
+  и хранения пароля и записывает фактические результаты в
+  [docs/demo-protocol.md](docs/demo-protocol.md). Тот же сценарий выполняется в CI.
+- **Сортировка списка**: `GET /events?sort=-starts_at` (`starts_at`, `title`,
+  `created_at`, «-» — по убыванию), см. `events-service/openapi.yaml`.
+
 ## Как запустить
 
 ### Вся система через Docker Compose (рекомендуется)
@@ -161,6 +175,7 @@ python docs/srs1/build_presentation.py
 cp .env.example .env              # заполнить POSTGRES_USER/PASSWORD, JWT_SECRET, DJANGO_SECRET_KEY
 docker compose up -d --build --wait
 docker compose ps                 # все сервисы healthy
+bash scripts/seed_demo.sh         # демо-данные: учётки с разными ролями и 20 мероприятий
 bash scripts/smoke_test.sh        # сквозная проверка (с --db-down — ещё и отказ БД)
 ```
 

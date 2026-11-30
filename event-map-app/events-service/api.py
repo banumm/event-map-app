@@ -32,6 +32,7 @@ def list_events():
         category=request.args.get("category"),
         date_from=request.args.get("date_from"),
         date_to=request.args.get("date_to"),
+        sort=request.args.get("sort"),
     )
     return jsonify(result), 200, {"X-Cache": cache_status}
 

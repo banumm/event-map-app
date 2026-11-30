@@ -85,9 +85,16 @@ def validate_event(data, partial=False):
     return details
 
 
-def validate_query_params(page, limit, category, date_from, date_to):
+# Допустимые значения сортировки списка: поле, «-» в начале — по убыванию.
+ALLOWED_SORT = ("starts_at", "-starts_at", "title", "-title", "created_at", "-created_at")
+
+
+def validate_query_params(page, limit, category, date_from, date_to, sort=None):
     """Проверяет query-параметры списка. Возвращает details."""
     details = []
+
+    if sort is not None and sort not in ALLOWED_SORT:
+        details.append({"field": "sort", "message": f"допустимые значения: {', '.join(ALLOWED_SORT)}"})
 
     if page is not None:
         try:

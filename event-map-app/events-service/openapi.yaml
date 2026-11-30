@@ -13,7 +13,7 @@ info:
     Коды ошибок: ValidationError (400), BadRequest (400), Unauthorized (401),
     InvalidToken/TokenExpired (401), Forbidden (403), NotFound (404),
     MethodNotAllowed (405), InternalServerError (500).
-  version: "4.0.0"
+  version: "5.0.0"
 servers:
   - url: http://localhost:5001
 tags:
@@ -81,6 +81,13 @@ paths:
           in: query
           description: Только события, начинающиеся не позже указанной даты (ISO 8601)
           schema: { type: string, format: date-time }
+        - name: sort
+          in: query
+          description: Сортировка; «-» в начале — по убыванию. При равенстве значений — по id.
+          schema:
+            type: string
+            enum: [starts_at, -starts_at, title, -title, created_at, -created_at]
+            default: starts_at
       responses:
         "200":
           description: Страница списка событий

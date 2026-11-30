@@ -7,15 +7,18 @@
   2) пакетная вставка нескольких событий: при сбое одной записи откатывается
      вся пакетная операция.
 
-Запуск: python verify_tx.py
+Запуск: python verify_tx.py  (или docker compose exec events-service python verify_tx.py)
 """
 
 import os
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DB_FILE = os.path.join(HERE, "tx_events.db")
+# Временная БД во /tmp: в контейнере каталог /app недоступен для записи
+# (docker compose exec events-service python verify_tx.py).
+DB_FILE = os.path.join(tempfile.gettempdir(), "tx_events.db")
 
 os.environ["DATABASE_URL"] = f"sqlite:///{DB_FILE}"
 if os.path.exists(DB_FILE):

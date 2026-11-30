@@ -27,9 +27,17 @@ class EventRepository:
         count_query = select(func.count()).select_from(query.subquery())
         return self._session.execute(count_query).scalar_one()
 
-    def page(self, query, limit, offset) -> list[Event]:
+    SORT_COLUMNS = {"starts_at": Event.starts_at, "title": Event.title, "created_at": Event.created_at}
+
+    def page(self, query, limit, offset, sort="starts_at") -> list[Event]:
+        """Страница списка. sort: поле из SORT_COLUMNS, «-» — по убыванию.
+        Второй ключ — id: порядок стабилен при равных значениях, страницы
+        не пересекаются."""
+        desc = sort.startswith("-")
+        column = self.SORT_COLUMNS[sort.lstrip("-")]
+        order = column.desc() if desc else column.asc()
         rows = self._session.execute(
-            query.order_by(Event.starts_at).limit(limit).offset(offset)
+            query.order_by(order, Event.id).limit(limit).offset(offset)
         ).unique().scalars().all()
         return list(rows)
 

@@ -112,25 +112,26 @@ def _serialize(event):
 
 class EventsService:
     # ---- список с пагинацией и фильтрами (кэшируется, ПР6) ----
-    def list(self, page, limit, category=None, date_from=None, date_to=None):
+    def list(self, page, limit, category=None, date_from=None, date_to=None, sort=None):
         """Возвращает (результат, статус кэша: HIT / MISS / STALE / BYPASS)."""
         details = validate_query_params(
             page=page, limit=limit, category=category,
-            date_from=date_from, date_to=date_to,
+            date_from=date_from, date_to=date_to, sort=sort,
         )
         if details:
             raise ValidationFailedError(details)
 
+        sort = sort or "starts_at"
         page = int(page) if page is not None else 1
         limit = int(limit) if limit is not None else 20
 
-        key = list_key(page, limit, category, date_from, date_to)
+        key = list_key(page, limit, category, date_from, date_to, sort)
         status, cached = events_cache.get(key)
         if status == HIT:
             return cached, status
 
         try:
-            result = self._list_from_db(page, limit, category, date_from, date_to)
+            result = self._list_from_db(page, limit, category, date_from, date_to, sort)
         except DatabaseUnavailableError:
             stale = events_cache.get_stale(key)
             if stale is not None:
@@ -141,7 +142,7 @@ class EventsService:
         return result, status
 
     @_guard_db("events.list")
-    def _list_from_db(self, page, limit, category, date_from, date_to):
+    def _list_from_db(self, page, limit, category, date_from, date_to, sort="starts_at"):
         start_dt = from_iso(date_from)
         end_dt = from_iso(date_to)
         with db_session() as session:
@@ -159,7 +160,7 @@ class EventsService:
                 category_id=category_id, date_from=start_dt, date_to=end_dt,
             )
             total = events_repo.count(query)
-            rows = events_repo.page(query, limit, (page - 1) * limit)
+            rows = events_repo.page(query, limit, (page - 1) * limit, sort)
             items = [_serialize(e) for e in rows]
         logger.info("events loaded from database",
                     extra={"event": "db.query", "operation": "events.list", "rows": len(items)})
