@@ -1,0 +1,288 @@
+[2026-11-30 15:02:24 +0000] [1] [INFO] Starting gunicorn 23.0.0
+[2026-11-30 15:02:24 +0000] [1] [INFO] Listening at: http://0.0.0.0:5002 (1)
+[2026-11-30 15:02:24 +0000] [1] [INFO] Using worker: gthread
+[2026-11-30 15:02:24 +0000] [7] [INFO] Booting worker with pid: 7
+{"ts": "2026-11-30T15:02:28.916+00:00", "level": "INFO", "service": "attendance-service", "logger": "attendance-service.access", "msg": "request", "request_id": "af3d6a79d7304e73bc6f09ec2a4fef52", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 12.02}
+[2026-11-30 15:02:35 +0000] [1] [INFO] Handling signal: term
+[2026-11-30 15:02:35 +0000] [7] [INFO] Worker exiting (pid: 7)
+[2026-11-30 15:02:35 +0000] [1] [INFO] Shutting down: Master
+[2026-11-30 15:02:36 +0000] [1] [INFO] Starting gunicorn 23.0.0
+[2026-11-30 15:02:36 +0000] [1] [INFO] Listening at: http://0.0.0.0:5002 (1)
+[2026-11-30 15:02:36 +0000] [1] [INFO] Using worker: gthread
+[2026-11-30 15:02:36 +0000] [7] [INFO] Booting worker with pid: 7
+{"ts": "2026-11-30T15:02:41.535+00:00", "level": "INFO", "service": "attendance-service", "logger": "attendance-service.access", "msg": "request", "request_id": "ca3f78a0a4bc4cd4874240990114d510", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 21.66}
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+fixing permissions on existing directory /var/lib/postgresql/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+sh: locale: not found
+2026-11-30 15:02:12.737 UTC [35] WARNING:  no usable system locales were found
+performing post-bootstrap initialization ... ok
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+syncing data to disk ... ok
+
+Operations to perform:
+  Apply all migrations: accounts, admin, auth, contenttypes, sessions
+
+Success. You can now start the database server using:
+
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, create categories and events tables
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, add slug to categories and composite index for frequent filter
+INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, create users and event_participants tables
+{"level":"INFO","service":"events-service","event":"migrations.applied"}
+[2026-11-30 15:02:19 +0000] [1] [INFO] Starting gunicorn 23.0.0
+[2026-11-30 15:02:19 +0000] [1] [INFO] Listening at: http://0.0.0.0:5001 (1)
+[2026-11-30 15:02:19 +0000] [1] [INFO] Using worker: gthread
+[2026-11-30 15:02:19 +0000] [8] [INFO] Booting worker with pid: 8
+{"ts": "2026-11-30T15:02:20.075+00:00", "level": "INFO", "service": "events-service", "logger": "events-service", "msg": "database connected", "event": "db.connected", "backend": "postgresql", "url": "postgresql+psycopg2://eventmap:***@db:5432/events_db"}
+{"ts": "2026-11-30T15:02:20.092+00:00", "level": "INFO", "service": "events-service", "logger": "events-service", "msg": "categories seeded", "event": "db.seeded"}
+{"ts": "2026-11-30T15:02:23.373+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "461f0ff0441c46b2bb3bb928937322a5", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 1.04}
+{"ts": "2026-11-30T15:02:28.915+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "af3d6a79d7304e73bc6f09ec2a4fef52", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 0.92}
+{"ts": "2026-11-30T15:02:29.763+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache miss", "request_id": "2dd236376dc24e3ab5a4609a0943fb61", "event": "cache.miss", "key": "events:list:page=1&limit=1&category=&from=&to=&sort=starts_at", "reason": "absent"}
+{"ts": "2026-11-30T15:02:29.774+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.service", "msg": "events loaded from database", "request_id": "2dd236376dc24e3ab5a4609a0943fb61", "event": "db.query", "operation": "events.list", "rows": 0}
+{"ts": "2026-11-30T15:02:29.774+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache set", "request_id": "2dd236376dc24e3ab5a4609a0943fb61", "event": "cache.set", "key": "events:list:page=1&limit=1&category=&from=&to=&sort=starts_at", "ttl_s": 60.0}
+{"ts": "2026-11-30T15:02:29.774+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "2dd236376dc24e3ab5a4609a0943fb61", "event": "http.request", "method": "GET", "path": "/events", "status": 200, "duration_ms": 11.01}
+{"ts": "2026-11-30T15:02:29.789+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "da0642ba266b4c72a90a58fb71bac9bb", "event": "cache.invalidate", "removed": 1, "prefix": "events:list:", "keys": ["events:item:0cc93513-fb1b-4499-be15-5262f5cadb4a"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.789+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "da0642ba266b4c72a90a58fb71bac9bb", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 4.51}
+{"ts": "2026-11-30T15:02:29.800+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "44edc7ea5d9c4264b6d8cb3ee309c0fb", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:da763fb0-cf0a-479c-a0dc-63fd0e54e6f3"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.800+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "44edc7ea5d9c4264b6d8cb3ee309c0fb", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.59}
+{"ts": "2026-11-30T15:02:29.811+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "342d44fb47d1411484295315faf79a62", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:90105a72-f348-401a-b25f-f28a87dc6bf6"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.811+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "342d44fb47d1411484295315faf79a62", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.57}
+{"ts": "2026-11-30T15:02:29.821+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "f23dc1787f6c4aa0948e47f1baeba561", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:0a9cfec5-ac15-448b-9a39-882d629590ea"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.821+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "f23dc1787f6c4aa0948e47f1baeba561", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.54}
+{"ts": "2026-11-30T15:02:29.831+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "d54498c92e4649eebda1d94e1ff28e84", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:8a2311a4-6654-4733-b136-ecf384503cf5"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.831+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "d54498c92e4649eebda1d94e1ff28e84", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.37}
+{"ts": "2026-11-30T15:02:29.841+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "6ed55ae9302443d78b5c6c1f72eaa1f8", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:ca7bb03a-5bdb-4c75-814c-5339d266d236"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.841+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "6ed55ae9302443d78b5c6c1f72eaa1f8", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.44}
+{"ts": "2026-11-30T15:02:29.851+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "c8ec5330b10447199fab5282b1d7849f", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:e2eabbd2-5cba-4710-a68b-e6e7ec1439d6"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.851+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "c8ec5330b10447199fab5282b1d7849f", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.25}
+{"ts": "2026-11-30T15:02:29.861+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "07128ea364d04c3099be6a5012b06dae", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:8f929369-a34a-4c92-9a96-43303c7d840a"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.861+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "07128ea364d04c3099be6a5012b06dae", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.46}
+Running migrations:
+{"ts": "2026-11-30T15:02:29.873+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "23c4b68d86ae471e8f7309439ce63a6b", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:c1fe1803-cb3f-4005-bbeb-f6671a985429"], "reason": "event created"}
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying accounts.0001_initial... OK
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+{"ts": "2026-11-30T15:02:29.873+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "23c4b68d86ae471e8f7309439ce63a6b", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 3.95}
+{"ts": "2026-11-30T15:02:29.882+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "b105349e58604bc88219df702e347c6d", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:4bed39e1-2e4a-4e48-851b-d641ab8941b6"], "reason": "event created"}
+  Applying sessions.0001_initial... OK
+{"ts": "2026-11-30T15:02:29.883+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "b105349e58604bc88219df702e347c6d", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.27}
+{"level":"INFO","service":"users-service","event":"migrations.applied"}
+{"ts": "2026-11-30T15:02:29.892+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "65e597a5dc8e4724b4f6a0eab661b337", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:97b30df1-8d6d-40af-b0d1-18e840d62cf8"], "reason": "event created"}
+Создан администратор demo_admin (id=1)
+    pg_ctl -D /var/lib/postgresql/data -l logfile start
+[2026-11-30 15:02:20 +0000] [1] [INFO] Starting gunicorn 23.0.0
+[2026-11-30 15:02:20 +0000] [1] [INFO] Listening at: http://0.0.0.0:8000 (1)
+[2026-11-30 15:02:20 +0000] [1] [INFO] Using worker: gthread
+[2026-11-30 15:02:20 +0000] [73] [INFO] Booting worker with pid: 73
+{"ts": "2026-11-30T15:02:23.310+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "7195f4c99aa84517b1778b50f451a4b4", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 42.74}
+{"ts": "2026-11-30T15:02:29.569+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "f8895a1e49c348fc844b783fdc7889f4", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 89.99}
+{"ts": "2026-11-30T15:02:29.662+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "b87e7a98d88c4cb2abc7d221aa466915", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 84.01}
+{"ts": "2026-11-30T15:02:29.753+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "84b580cd868f44918bb949c78f5ba758", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 81.67}
+{"ts": "2026-11-30T15:02:30.113+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 91.06}
+{"ts": "2026-11-30T15:02:30.220+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 95.57}
+{"ts": "2026-11-30T15:02:30.319+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 83.16}
+
+waiting for server to start....2026-11-30 15:02:13.297 UTC [41] LOG:  starting PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+2026-11-30 15:02:13.297 UTC [41] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+2026-11-30 15:02:13.300 UTC [44] LOG:  database system was shut down at 2026-11-30 15:02:13 UTC
+2026-11-30 15:02:13.304 UTC [41] LOG:  database system is ready to accept connections
+ done
+server started
+CREATE DATABASE
+
+
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/10-init-databases.sh
+CREATE DATABASE
+
+waiting for server to shut down....2026-11-30 15:02:13.495 UTC [41] LOG:  received fast shutdown request
+{"ts": "2026-11-30T15:02:30.413+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 80.82}
+{"ts": "2026-11-30T15:02:30.510+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 83.59}
+{"ts": "2026-11-30T15:02:33.665+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "2a99a1d6be444696baf44e7b205faf4a", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 15.83}
+[2026-11-30 15:02:35 +0000] [1] [INFO] Handling signal: term
+[2026-11-30 20:02:35 +0500] [73] [INFO] Worker exiting (pid: 73)
+[2026-11-30 15:02:35 +0000] [1] [INFO] Shutting down: Master
+Operations to perform:
+  Apply all migrations: accounts, admin, auth, contenttypes, sessions
+Running migrations:
+  No migrations to apply.
+{"level":"INFO","service":"users-service","event":"migrations.applied"}
+CommandError: Логин уже занят
+{"level":"INFO","service":"users-service","event":"admin.exists"}
+[2026-11-30 15:02:38 +0000] [1] [INFO] Starting gunicorn 23.0.0
+[2026-11-30 15:02:38 +0000] [1] [INFO] Listening at: http://0.0.0.0:8000 (1)
+[2026-11-30 15:02:38 +0000] [1] [INFO] Using worker: gthread
+[2026-11-30 15:02:38 +0000] [9] [INFO] Booting worker with pid: 9
+{"ts": "2026-11-30T15:02:41.330+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "8e5bebfd4aae43b292362cd3766edb20", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 38.87}
+{"ts": "2026-11-30T15:02:29.892+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "65e597a5dc8e4724b4f6a0eab661b337", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.18}
+{"ts": "2026-11-30T15:02:29.902+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "0889f54ebe83484fbcc76e37c067aeed", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:ce33768e-2566-47b9-94a0-8e3b60765561"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.903+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "0889f54ebe83484fbcc76e37c067aeed", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.56}
+{"ts": "2026-11-30T15:02:29.912+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "2d3ff855449e41e6bf33fbb8b4f355ef", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:7cf4ead5-7d68-426d-ad82-b542d59f4491"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.912+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "2d3ff855449e41e6bf33fbb8b4f355ef", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.18}
+{"ts": "2026-11-30T15:02:29.922+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "6103f13a67ee470ba3add5643bfc71b3", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:d19bd91f-8a8b-48f5-927e-e8177337c026"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.922+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "6103f13a67ee470ba3add5643bfc71b3", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.18}
+{"ts": "2026-11-30T15:02:29.932+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "716f14e04e1a45669c01e34e65f4dd56", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:7d397949-4014-49f0-bb67-ab050aeb287f"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.932+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "716f14e04e1a45669c01e34e65f4dd56", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.36}
+{"ts": "2026-11-30T15:02:29.942+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "1e129f81ced549dbbf3ab6f98932d522", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:627b29b8-bca5-424f-af49-64a5441a0862"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.942+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "1e129f81ced549dbbf3ab6f98932d522", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.51}
+{"ts": "2026-11-30T15:02:29.952+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "c39ec058417d42faac9867999b376682", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:b0ba511f-225c-4aa6-97a9-83cad5b06a17"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.953+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "c39ec058417d42faac9867999b376682", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.44}
+{"ts": "2026-11-30T15:02:29.963+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "731af2dbdcb747158f20f22857a5fcd1", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:a53b998a-7c28-418d-96cc-9b007c88e26e"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.963+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "731af2dbdcb747158f20f22857a5fcd1", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.42}
+{"ts": "2026-11-30T15:02:29.973+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "80ef6f0b58ec4416b53af013f0727d88", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:24e72f19-f9e9-42aa-857b-3312961e40ac"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.974+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "80ef6f0b58ec4416b53af013f0727d88", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.85}
+{"ts": "2026-11-30T15:02:29.984+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "799120a96a6744d9b681332185e100ae", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:29481be4-eb0e-4b23-9b50-9afb8484d044"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:29.984+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "799120a96a6744d9b681332185e100ae", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.63}
+{"ts": "2026-11-30T15:02:29.993+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache miss", "request_id": "defc4ebfaafa4caeb238d88c9a25c3ea", "event": "cache.miss", "key": "events:list:page=1&limit=1&category=&from=&to=&sort=starts_at", "reason": "absent"}
+{"ts": "2026-11-30T15:02:29.997+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.service", "msg": "events loaded from database", "request_id": "defc4ebfaafa4caeb238d88c9a25c3ea", "event": "db.query", "operation": "events.list", "rows": 1}
+{"ts": "2026-11-30T15:02:29.997+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache set", "request_id": "defc4ebfaafa4caeb238d88c9a25c3ea", "event": "cache.set", "key": "events:list:page=1&limit=1&category=&from=&to=&sort=starts_at", "ttl_s": 60.0}
+{"ts": "2026-11-30T15:02:29.997+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "defc4ebfaafa4caeb238d88c9a25c3ea", "event": "http.request", "method": "GET", "path": "/events", "status": 200, "duration_ms": 4.34}
+{"ts": "2026-11-30T15:02:30.009+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 0.82}
+{"ts": "2026-11-30T15:02:30.525+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "demo-1796050929", "event": "cache.invalidate", "removed": 1, "prefix": "events:list:", "keys": ["events:item:b09ca871-eecb-4721-8303-a96e56484392"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:30.526+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.9}
+{"ts": "2026-11-30T15:02:30.537+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache miss", "request_id": "demo-1796050929", "event": "cache.miss", "key": "events:item:b09ca871-eecb-4721-8303-a96e56484392", "reason": "absent"}
+{"ts": "2026-11-30T15:02:30.542+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache set", "request_id": "demo-1796050929", "event": "cache.set", "key": "events:item:b09ca871-eecb-4721-8303-a96e56484392", "ttl_s": 60.0}
+{"ts": "2026-11-30T15:02:30.542+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/events/b09ca871-eecb-4721-8303-a96e56484392", "status": 200, "duration_ms": 4.58}
+{"ts": "2026-11-30T15:02:30.554+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "demo-1796050929", "event": "cache.invalidate", "removed": 1, "prefix": "events:list:", "keys": ["events:item:b09ca871-eecb-4721-8303-a96e56484392"], "reason": "event updated"}
+{"ts": "2026-11-30T15:02:30.554+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "PATCH", "path": "/events/b09ca871-eecb-4721-8303-a96e56484392", "status": 200, "duration_ms": 3.55}
+{"ts": "2026-11-30T15:02:30.573+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "demo-1796050929", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:b09ca871-eecb-4721-8303-a96e56484392"], "reason": "event deleted"}
+{"ts": "2026-11-30T15:02:30.573+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "DELETE", "path": "/events/b09ca871-eecb-4721-8303-a96e56484392", "status": 204, "duration_ms": 6.9}
+{"ts": "2026-11-30T15:02:30.581+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache miss", "request_id": "demo-1796050929", "event": "cache.miss", "key": "events:item:b09ca871-eecb-4721-8303-a96e56484392", "reason": "absent"}
+{"ts": "2026-11-30T15:02:30.583+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/events/b09ca871-eecb-4721-8303-a96e56484392", "status": 404, "duration_ms": 1.71}
+{"ts": "2026-11-30T15:02:30.592+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/events", "status": 400, "duration_ms": 0.31}
+{"ts": "2026-11-30T15:02:30.610+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/events", "status": 401, "duration_ms": 0.11}
+{"ts": "2026-11-30T15:02:30.623+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/events", "status": 403, "duration_ms": 0.22}
+{"ts": "2026-11-30T15:02:30.638+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "demo-1796050929", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:ee3a2fbe-1b53-4799-bdfc-38e7e5a4982c"], "reason": "event created"}
+{"ts": "2026-11-30T15:02:30.638+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "POST", "path": "/events", "status": 201, "duration_ms": 2.86}
+{"ts": "2026-11-30T15:02:30.654+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache invalidate", "request_id": "demo-1796050929", "event": "cache.invalidate", "removed": 0, "prefix": "events:list:", "keys": ["events:item:ee3a2fbe-1b53-4799-bdfc-38e7e5a4982c"], "reason": "event deleted"}
+{"ts": "2026-11-30T15:02:30.654+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "DELETE", "path": "/events/ee3a2fbe-1b53-4799-bdfc-38e7e5a4982c", "status": 204, "duration_ms": 4.15}
+{"ts": "2026-11-30T15:02:30.663+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache miss", "request_id": "demo-1796050929", "event": "cache.miss", "key": "events:list:page=2&limit=2&category=meetup&from=&to=&sort=-starts_at", "reason": "absent"}
+{"ts": "2026-11-30T15:02:30.668+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.service", "msg": "events loaded from database", "request_id": "demo-1796050929", "event": "db.query", "operation": "events.list", "rows": 2}
+{"ts": "2026-11-30T15:02:30.668+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache set", "request_id": "demo-1796050929", "event": "cache.set", "key": "events:list:page=2&limit=2&category=meetup&from=&to=&sort=-starts_at", "ttl_s": 60.0}
+{"ts": "2026-11-30T15:02:30.668+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/events", "status": 200, "duration_ms": 5.57}
+{"ts": "2026-11-30T15:02:30.694+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache miss", "request_id": "demo-1796050929", "event": "cache.miss", "key": "events:list:page=1&limit=7&category=&from=&to=&sort=starts_at", "reason": "absent"}
+{"ts": "2026-11-30T15:02:30.697+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.service", "msg": "events loaded from database", "request_id": "demo-1796050929", "event": "db.query", "operation": "events.list", "rows": 7}
+{"ts": "2026-11-30T15:02:30.697+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache set", "request_id": "demo-1796050929", "event": "cache.set", "key": "events:list:page=1&limit=7&category=&from=&to=&sort=starts_at", "ttl_s": 60.0}
+{"ts": "2026-11-30T15:02:30.697+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/events", "status": 200, "duration_ms": 3.23}
+{"ts": "2026-11-30T15:02:30.710+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache hit", "request_id": "demo-1796050929", "event": "cache.hit", "key": "events:list:page=1&limit=7&category=&from=&to=&sort=starts_at", "ttl_left_s": 60.0}
+{"ts": "2026-11-30T15:02:30.710+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/events", "status": 200, "duration_ms": 0.32}
+{"ts": "2026-11-30T15:02:30.792+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache miss", "request_id": "0882643ab3764d36a7432a725bf8e2fd", "event": "cache.miss", "key": "events:list:page=1&limit=1&category=&from=&to=&sort=starts_at", "reason": "absent"}
+{"ts": "2026-11-30T15:02:30.795+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.service", "msg": "events loaded from database", "request_id": "0882643ab3764d36a7432a725bf8e2fd", "event": "db.query", "operation": "events.list", "rows": 1}
+{"ts": "2026-11-30T15:02:30.795+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache set", "request_id": "0882643ab3764d36a7432a725bf8e2fd", "event": "cache.set", "key": "events:list:page=1&limit=1&category=&from=&to=&sort=starts_at", "ttl_s": 60.0}
+{"ts": "2026-11-30T15:02:30.795+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "0882643ab3764d36a7432a725bf8e2fd", "event": "http.request", "method": "GET", "path": "/events", "status": 200, "duration_ms": 2.92}
+{"ts": "2026-11-30T15:02:33.001+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache hit", "request_id": "demo-1796050929", "event": "cache.hit", "key": "events:list:page=1&limit=7&category=&from=&to=&sort=starts_at", "ttl_left_s": 57.7}
+{"ts": "2026-11-30T15:02:33.001+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/events", "status": 200, "duration_ms": 0.34}
+{"ts": "2026-11-30T15:02:33.013+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache miss", "request_id": "demo-1796050929", "event": "cache.miss", "key": "events:list:page=1&limit=9&category=&from=&to=&sort=starts_at", "reason": "absent"}
+{"ts": "2026-11-30T15:02:33.020+00:00", "level": "ERROR", "service": "events-service", "logger": "events-service.service", "msg": "database unavailable", "request_id": "demo-1796050929", "event": "db.unavailable", "operation": "events.list", "error": "could not translate host name \"db\" to address: Temporary failure in name resolution\n"}
+{"ts": "2026-11-30T15:02:33.020+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/events", "status": 503, "duration_ms": 7.07}
+{"ts": "2026-11-30T15:02:33.107+00:00", "level": "WARNING", "service": "events-service", "logger": "events-service", "msg": "health check failed", "request_id": "demo-1796050929", "event": "health.fail", "dependency": "database"}
+{"ts": "2026-11-30T15:02:33.107+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/health", "status": 503, "duration_ms": 5.37}
+{"ts": "2026-11-30T15:02:33.436+00:00", "level": "WARNING", "service": "events-service", "logger": "events-service", "msg": "health check failed", "request_id": "demo-1796050929", "event": "health.fail", "dependency": "database"}
+{"ts": "2026-11-30T15:02:33.436+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/health", "status": 503, "duration_ms": 1.53}
+{"ts": "2026-11-30T15:02:33.722+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "e1211e071b8d493c967f4dcdef161f36", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 13.27}
+{"ts": "2026-11-30T15:02:35.451+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "demo-1796050929", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 0.81}
+[2026-11-30 15:02:35 +0000] [1] [INFO] Handling signal: term
+[2026-11-30 15:02:36 +0000] [8] [INFO] Worker exiting (pid: 8)
+[2026-11-30 15:02:36 +0000] [1] [INFO] Shutting down: Master
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+{"level":"INFO","service":"events-service","event":"migrations.applied"}
+[2026-11-30 15:02:38 +0000] [1] [INFO] Starting gunicorn 23.0.0
+[2026-11-30 15:02:38 +0000] [1] [INFO] Listening at: http://0.0.0.0:5001 (1)
+[2026-11-30 15:02:38 +0000] [1] [INFO] Using worker: gthread
+[2026-11-30 15:02:38 +0000] [8] [INFO] Booting worker with pid: 8
+{"ts": "2026-11-30T15:02:38.987+00:00", "level": "INFO", "service": "events-service", "logger": "events-service", "msg": "database connected", "event": "db.connected", "backend": "postgresql", "url": "postgresql+psycopg2://eventmap:***@db:5432/events_db"}
+{"ts": "2026-11-30T15:02:39.001+00:00", "level": "INFO", "service": "events-service", "logger": "events-service", "msg": "categories seeded", "event": "db.seeded"}
+{"ts": "2026-11-30T15:02:41.534+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "ca3f78a0a4bc4cd4874240990114d510", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 0.9}
+{"ts": "2026-11-30T15:02:42.240+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "fd71032ea45140a285b4445305868cac", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 0.98}
+{"ts": "2026-11-30T15:02:43.263+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache miss", "request_id": "74b20d2fd94f4342a11405d20e06f058", "event": "cache.miss", "key": "events:list:page=1&limit=1&category=&from=&to=&sort=starts_at", "reason": "absent"}
+{"ts": "2026-11-30T15:02:43.273+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.service", "msg": "events loaded from database", "request_id": "74b20d2fd94f4342a11405d20e06f058", "event": "db.query", "operation": "events.list", "rows": 1}
+2026-11-30 15:02:13.495 UTC [41] LOG:  aborting any active transactions
+2026-11-30 15:02:13.498 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1
+2026-11-30 15:02:13.500 UTC [42] LOG:  shutting down
+2026-11-30 15:02:13.500 UTC [42] LOG:  checkpoint starting: shutdown immediate
+2026-11-30 15:02:13.530 UTC [42] LOG:  checkpoint complete: wrote 1864 buffers (11.4%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.025 s, sync=0.005 s, total=0.031 s; sync files=597, longest=0.003 s, average=0.001 s; distance=8710 kB, estimate=8710 kB; lsn=0/1D8A750, redo lsn=0/1D8A750
+2026-11-30 15:02:13.540 UTC [41] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+2026-11-30 15:02:13.616 UTC [1] LOG:  starting PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+2026-11-30 15:02:13.617 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-30 15:02:13.617 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-30 15:02:13.618 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+{"ts": "2026-11-30T15:02:43.273+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.cache", "msg": "cache set", "request_id": "74b20d2fd94f4342a11405d20e06f058", "event": "cache.set", "key": "events:list:page=1&limit=1&category=&from=&to=&sort=starts_at", "ttl_s": 60.0}
+{"ts": "2026-11-30T15:02:43.273+00:00", "level": "INFO", "service": "events-service", "logger": "events-service.access", "msg": "request", "request_id": "74b20d2fd94f4342a11405d20e06f058", "event": "http.request", "method": "GET", "path": "/events", "status": 200, "duration_ms": 10.52}
+2026-11-30 15:02:13.620 UTC [60] LOG:  database system was shut down at 2026-11-30 15:02:13 UTC
+2026-11-30 15:02:13.635 UTC [1] LOG:  database system is ready to accept connections
+2026-11-30 15:02:30.886 UTC [1] LOG:  received fast shutdown request
+2026-11-30 15:02:30.886 UTC [1] LOG:  aborting any active transactions
+2026-11-30 15:02:30.886 UTC [75] FATAL:  terminating connection due to administrator command
+2026-11-30 15:02:30.886 UTC [83] FATAL:  terminating connection due to administrator command
+2026-11-30 15:02:30.890 UTC [1] LOG:  background worker "logical replication launcher" (PID 63) exited with exit code 1
+2026-11-30 15:02:30.893 UTC [58] LOG:  shutting down
+2026-11-30 15:02:30.894 UTC [58] LOG:  checkpoint starting: shutdown immediate
+2026-11-30 15:02:30.900 UTC [58] LOG:  checkpoint complete: wrote 210 buffers (1.3%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.004 s, sync=0.001 s, total=0.007 s; sync files=155, longest=0.001 s, average=0.001 s; distance=779 kB, estimate=779 kB; lsn=0/1E4D688, redo lsn=0/1E4D688
+2026-11-30 15:02:30.906 UTC [1] LOG:  database system is shut down
+
+PostgreSQL Database directory appears to contain a database; Skipping initialization
+
+2026-11-30 15:02:33.489 UTC [1] LOG:  starting PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+2026-11-30 15:02:33.489 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-30 15:02:33.489 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-30 15:02:33.490 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+2026-11-30 15:02:33.495 UTC [29] LOG:  database system was shut down at 2026-11-30 15:02:30 UTC
+2026-11-30 15:02:33.501 UTC [1] LOG:  database system is ready to accept connections
+2026-11-30 15:02:35.544 UTC [1] LOG:  received fast shutdown request
+2026-11-30 15:02:35.545 UTC [1] LOG:  aborting any active transactions
+2026-11-30 15:02:35.545 UTC [34] FATAL:  terminating connection due to administrator command
+2026-11-30 15:02:35.545 UTC [33] FATAL:  terminating connection due to administrator command
+2026-11-30 15:02:35.552 UTC [1] LOG:  background worker "logical replication launcher" (PID 32) exited with exit code 1
+2026-11-30 15:02:35.553 UTC [27] LOG:  shutting down
+2026-11-30 15:02:35.553 UTC [27] LOG:  checkpoint starting: shutdown immediate
+2026-11-30 15:02:35.556 UTC [27] LOG:  checkpoint complete: wrote 10 buffers (0.1%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.003 s; sync files=7, longest=0.001 s, average=0.001 s; distance=7 kB, estimate=7 kB; lsn=0/1E4F650, redo lsn=0/1E4F650
+2026-11-30 15:02:35.561 UTC [1] LOG:  database system is shut down
+
+PostgreSQL Database directory appears to contain a database; Skipping initialization
+
+2026-11-30 15:02:35.819 UTC [1] LOG:  starting PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+2026-11-30 15:02:35.819 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-30 15:02:35.819 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-30 15:02:35.820 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+2026-11-30 15:02:35.823 UTC [29] LOG:  database system was shut down at 2026-11-30 15:02:35 UTC
+2026-11-30 15:02:35.829 UTC [1] LOG:  database system is ready to accept connections
+2026-11-30 15:02:43.611 UTC [52] ERROR:  new row for relation "events" violates check constraint "ck_events_lat_range"
+2026-11-30 15:02:43.611 UTC [52] DETAIL:  Failing row contains (x, Check, x, 999, 0, 2026-11-30 15:02:43.608703, cb464f48-963c-41cc-9e27-1c9211f25614, o, 2026-11-30 15:02:43.608703, 2026-11-30 15:02:43.608703).
+2026-11-30 15:02:43.611 UTC [52] STATEMENT:  insert into events (id,title,description,lat,lng,starts_at,category_id,organizer_id,created_at,updated_at) select 'x','Check','x',999,0,now(),id,'o',now(),now() from categories limit 1
