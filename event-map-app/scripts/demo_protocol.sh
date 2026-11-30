@@ -3,6 +3,7 @@
 #
 #   bash scripts/demo_protocol.sh                 # полный прогон с чистого состояния
 #   bash scripts/demo_protocol.sh --skip-tests    # без шага 13 «тесты» (например, в CI)
+#   TESTS_LOG=docs/test-run.txt bash scripts/demo_protocol.sh   # взять вывод уже выполненных тестов
 #
 # Требуется заполненный .env (POSTGRES_*, JWT_SECRET, DJANGO_SECRET_KEY,
 # DJANGO_ADMIN_*, DEMO_PASSWORD). ВНИМАНИЕ: шаг 1 удаляет контейнеры и тома
@@ -158,7 +159,14 @@ row 12a "Восстановление БД и перезапуск контей�
   "/health → $CODE; событий до остановки: $BEFORE, после перезапуска: $AFTER" "$([ -n "$BEFORE" ] && [ "$BEFORE" = "$AFTER" ] && echo 1 || echo 0)"
 
 # ------------------------------------------------------------------ 13
-if [ "$SKIP_TESTS" = 0 ]; then
+if [ -n "${TESTS_LOG:-}" ] && [ -f "$TESTS_LOG" ]; then
+  # Тесты уже запущены снаружи (на Windows — из .bat через docker run), берём их вывод.
+  cp "$TESTS_LOG" /tmp/demo_tests.log
+  TR=$(grep -oE 'TESTS_EXIT=[0-9]+' /tmp/demo_tests.log | tail -1 | cut -d= -f2); TR=${TR:-1}
+  PASSED=$(grep -oE '[0-9]+ passed' /tmp/demo_tests.log | awk '{s+=$1} END{print s+0}')
+  DJ=$(grep -oE 'Ran [0-9]+ tests' /tmp/demo_tests.log | grep -oE '[0-9]+' | awk '{s+=$1} END{print s+0}')
+  TESTS="код выхода $TR; pytest: $PASSED passed, Django: $DJ tests OK"
+elif [ "$SKIP_TESTS" = 0 ]; then
   HOSTDIR=$ROOT; command -v cygpath >/dev/null && HOSTDIR=$(cygpath -w "$ROOT")
   MSYS_NO_PATHCONV=1 docker run --rm -v "$HOSTDIR:/src" -w /src python:3.12-slim bash -c \
     "pip install -q --disable-pip-version-check -r users-service/requirements.txt -r events-service/requirements.txt -r attendance-service/requirements.txt -r requirements-dev.txt >/dev/null 2>&1 && python scripts/run_tests.py" \
