@@ -9,6 +9,7 @@ import pytest
 SERVICE_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SERVICE_ROOT))
 
+os.environ["MONGO_URL"] = "mongomock://"
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret")
 os.environ.setdefault("JWT_ALGORITHM", "HS256")
 os.environ.setdefault("JWT_ISSUER", "event-map-users-service")
@@ -16,7 +17,10 @@ os.environ.setdefault("JWT_ISSUER", "event-map-users-service")
 # отдельные тесты включают её через monkeypatch.
 os.environ.pop("EVENTS_SERVICE_URL", None)
 
-from app import app as flask_app, attendance_db  # noqa: E402
+import mongomock  # noqa: E402
+
+import store  # noqa: E402
+from app import app as flask_app  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -32,6 +36,7 @@ def client(app):
 
 @pytest.fixture(autouse=True)
 def clean_storage():
-    attendance_db.clear()
+    store.reset_client(mongomock.MongoClient())
+    store.ensure_schema()
     yield
-    attendance_db.clear()
+    store.reset_client(None)

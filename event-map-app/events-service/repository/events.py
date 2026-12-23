@@ -1,60 +1,69 @@
 """
 Репозиторий событий (DAO). Отвечает только за create/read/update/delete
-и поиск по фильтрам. Никаких правил валидации и HTTP — это зона services/api.
+и поиск по фильтрам в коллекции events. Никаких правил валидации и HTTP —
+это зона services/api.
+
+Каждая операция записи затрагивает один документ, а в MongoDB запись
+одного документа атомарна: отдельная транзакция не нужна.
 """
 
+from pymongo import ASCENDING, DESCENDING, ReturnDocument
 
-from models import Event
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload
+from database import collection, count_query
+
+# Поля сортировки API → поля документа.
+SORT_FIELDS = {"starts_at": "starts_at", "title": "title", "created_at": "created_at"}
 
 
 class EventRepository:
-    def __init__(self, session: Session):
-        self._session = session
+    def __init__(self):
+        self._coll = collection("events")
 
-    def base_query(self, category_id=None, date_from=None, date_to=None):
-        query = select(Event).options(joinedload(Event.category))
-        if category_id is not None:
-            query = query.where(Event.category_id == category_id)
-        if date_from is not None:
-            query = query.where(Event.starts_at >= date_from)
-        if date_to is not None:
-            query = query.where(Event.starts_at <= date_to)
+    @staticmethod
+    def build_filter(category=None, date_from=None, date_to=None):
+        query = {}
+        if category is not None:
+            query["category.name"] = category
+        if date_from is not None or date_to is not None:
+            query["starts_at"] = {}
+            if date_from is not None:
+                query["starts_at"]["$gte"] = date_from
+            if date_to is not None:
+                query["starts_at"]["$lte"] = date_to
         return query
 
     def count(self, query) -> int:
-        count_query = select(func.count()).select_from(query.subquery())
-        return self._session.execute(count_query).scalar_one()
+        count_query()
+        return self._coll.count_documents(query)
 
-    SORT_COLUMNS = {"starts_at": Event.starts_at, "title": Event.title, "created_at": Event.created_at}
-
-    def page(self, query, limit, offset, sort="starts_at") -> list[Event]:
-        """Страница списка. sort: поле из SORT_COLUMNS, «-» — по убыванию.
-        Второй ключ — id: порядок стабилен при равных значениях, страницы
+    def page(self, query, limit, offset, sort="starts_at") -> list[dict]:
+        """Страница списка. sort: поле из SORT_FIELDS, «-» — по убыванию.
+        Второй ключ — _id: порядок стабилен при равных значениях, страницы
         не пересекаются."""
-        desc = sort.startswith("-")
-        column = self.SORT_COLUMNS[sort.lstrip("-")]
-        order = column.desc() if desc else column.asc()
-        rows = self._session.execute(
-            query.order_by(order, Event.id).limit(limit).offset(offset)
-        ).unique().scalars().all()
-        return list(rows)
+        direction = DESCENDING if sort.startswith("-") else ASCENDING
+        field = SORT_FIELDS[sort.lstrip("-")]
+        count_query()
+        cursor = (self._coll.find(query)
+                  .sort([(field, direction), ("_id", ASCENDING)])
+                  .skip(offset).limit(limit))
+        return list(cursor)
 
-    def get(self, event_id) -> Event | None:
-        return self._session.execute(
-            select(Event)
-            .options(joinedload(Event.category))
-            .where(Event.id == event_id)
-        ).unique().scalar_one_or_none()
+    def get(self, event_id) -> dict | None:
+        count_query()
+        return self._coll.find_one({"_id": event_id})
 
-    def add(self, event: Event) -> Event:
-        self._session.add(event)
-        return event
+    def add(self, doc: dict) -> dict:
+        count_query()
+        self._coll.insert_one(doc)
+        return doc
+
+    def update(self, event_id, fields: dict) -> dict | None:
+        """Частичное обновление ($set); возвращает документ после изменения."""
+        count_query()
+        return self._coll.find_one_and_update(
+            {"_id": event_id}, {"$set": fields}, return_document=ReturnDocument.AFTER,
+        )
 
     def remove(self, event_id) -> bool:
-        event = self.get(event_id)
-        if event is None:
-            return False
-        self._session.delete(event)
-        return True
+        count_query()
+        return self._coll.delete_one({"_id": event_id}).deleted_count == 1

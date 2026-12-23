@@ -5,31 +5,31 @@ Events Service — REST API мероприятий (ПР2–ПР7).
     api.py   → маршруты (HTTP, статус-коды)
     services.py  → бизнес-логика (валидация, пагинация, фильтры)
     repository/  → слой доступа к данным (DAO, по модулю на сущность)
-    database.py  → движок/сессии, строка подключения из DATABASE_URL
-    models.py    → ORM-модели (схема создаётся миграциями Alembic)
+    database.py  → подключение к MongoDB (MONGO_URL), валидаторы и индексы
 
 Кэш (ПР6): cache.py — TTL-кэш GET /events и GET /events/{id}
 Наблюдаемость (ПР7): observability.py — JSON-логи, X-Request-ID, /metrics
 
-Миграции: alembic upgrade head   (см. alembic/versions/)
+Подготовка БД: python init_db.py (коллекции, $jsonSchema, индексы)
 Контракт API: openapi.yaml
-Схема БД: docs/db_schema.md, docs/er-diagram.svg
+Модель данных: docs/db_schema.md
 """
 
 import logging
 import os
+import socket
 
 from flask import Flask, jsonify
 
 import observability
 from api import events_bp
 from cache import events_cache
-from database import check_database, connect_and_log
+from database import check_database, connect_and_log, ensure_schema
 from errors import register_error_handlers
 from services import seed_categories
 
 SERVICE_NAME = "events-service"
-VERSION = "5.0.0"
+VERSION = os.environ.get("APP_VERSION", "6.0.0")
 
 observability.configure_logging(SERVICE_NAME, os.environ.get("LOG_LEVEL", "INFO"))
 logger = logging.getLogger(SERVICE_NAME)
@@ -45,6 +45,7 @@ def create_app():
     try:
         backend, url = connect_and_log()
         logger.info("database connected", extra={"event": "db.connected", "backend": backend, "url": url})
+        ensure_schema()
         seed_categories()
         logger.info("categories seeded", extra={"event": "db.seeded"})
     except Exception as exc:  # noqa: BLE001
@@ -86,7 +87,9 @@ def create_app():
             "status": "ok" if db_ok else "unavailable",
             "service": SERVICE_NAME,
             "version": VERSION,
-            "checks": {"database": {"status": "ok" if db_ok else "error"}},
+            # Имя пода/контейнера: видно, какая реплика ответила (масштабирование в k8s).
+            "instance": socket.gethostname(),
+            "checks": {"database": {"status": "ok" if db_ok else "error", "backend": "mongodb"}},
         }
         if not db_ok:
             body["checks"]["database"]["error"] = db_error

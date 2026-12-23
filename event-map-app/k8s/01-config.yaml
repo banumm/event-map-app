@@ -1,0 +1,22 @@
+# Несекретная конфигурация сервисов. Секреты (пароли, JWT_SECRET) — в Secret
+# event-map-secrets, который scripts/k8s_deploy.sh создаёт из локального .env:
+# в репозитории секретов нет.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: event-map-config
+  namespace: event-map
+data:
+  JWT_ISSUER: event-map-users-service
+  LOG_LEVEL: INFO
+  EVENTS_CACHE_TTL_SECONDS: "60"
+  EVENTS_CACHE_STALE_SECONDS: "300"
+  # Как часто реплика events-service сверяет поколение кэша с MongoDB.
+  # 0 — при каждом запросе (одно чтение по _id): изменение, сделанное через
+  # одну реплику, сразу видно через любую другую.
+  EVENTS_CACHE_SYNC_SECONDS: "0"
+  EVENTS_SERVICE_URL: http://events-service:5001
+  EVENTS_SERVICE_TIMEOUT_SECONDS: "2"
+  EVENTS_SERVICE_RETRIES: "2"
+  DJANGO_DEBUG: "0"
+  DJANGO_ALLOWED_HOSTS: "users-service,users-service.event-map.svc.cluster.local,localhost,127.0.0.1"

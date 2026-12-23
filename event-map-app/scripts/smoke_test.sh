@@ -4,6 +4,10 @@
 #   docker compose up -d --build --wait
 #   bash scripts/smoke_test.sh            # обычная проверка
 #   bash scripts/smoke_test.sh --db-down  # + остановка БД и проверка /health и кэша
+#   bash scripts/smoke_test.sh --k8s      # Kubernetes: всё через интерфейс :30080
+#
+# В Kubernetes events-service запущен в 2 репликах, у каждой свой кэш, поэтому
+# там проверяются только статусы и данные, без ожиданий HIT/MISS.
 #
 # Повторяет ключевые сценарии ПР2–ПР6 внутри контейнеров: health, регистрация
 # и вход (JWT), роли, CRUD событий, кэш (MISS/HIT/инвалидация), межсервисная
@@ -11,6 +15,13 @@
 
 set -euo pipefail
 
+CACHE_CHECKS=1
+if [ "${1:-}" = "--k8s" ]; then
+  BASE=${BASE_URL:-http://localhost:30080}
+  USERS_URL=$BASE/api/users EVENTS_URL=$BASE/api/events ATTENDANCE_URL=$BASE/api/attendance FRONTEND_URL=$BASE
+  CACHE_CHECKS=0
+fi
+FRONT=${FRONTEND_URL:-http://localhost:8080}
 USERS=${USERS_URL:-http://localhost:8000}
 EVENTS=${EVENTS_URL:-http://localhost:5001}
 ATTEND=${ATTENDANCE_URL:-http://localhost:5002}
@@ -41,6 +52,7 @@ request() {
 check() {  # check "описание" ожидаемый_статус [ожидаемый X-Cache]
   local name=$1 expected=$2 cache=${3:-}
   local got_cache
+  [ "$CACHE_CHECKS" = 1 ] || cache=""
   got_cache=$(printf '%s' "$HEADERS" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-cache"{print $2}')
   if [ "$STATUS" = "$expected" ] && { [ -z "$cache" ] || [ "$got_cache" = "$cache" ]; }; then
     PASS=$((PASS + 1)); printf '  [OK]   %-55s %s %s\n' "$name" "$STATUS" "$got_cache"
@@ -55,6 +67,10 @@ request GET "$USERS/health";   check "users-service /health" 200
 request GET "$EVENTS/health";  check "events-service /health (БД доступна)" 200
 request GET "$ATTEND/health";  check "attendance-service /health (events доступен)" 200
 request GET "$EVENTS/metrics"; check "events-service /metrics" 200
+request GET "$FRONT/healthz";  check "frontend (nginx) /healthz" 200
+request GET "$FRONT/";         check "веб-интерфейс отдаёт index.html" 200
+request GET "$FRONT/api/events/events?limit=1"; check "прокси интерфейса → events-service" 200
+request GET "$FRONT/api/users/users/some-id";   check "внутренний /users/{id} закрыт снаружи → 404" 404
 
 echo "== 2. Аутентификация (ПР4)"
 ORG="org$RUN_ID"; USR="usr$RUN_ID"
@@ -107,13 +123,13 @@ check "счётчик участников" 200
 if [ "${1:-}" = "--db-down" ]; then
   echo "== 6. Отказ базы данных"
   request GET "$EVENTS/events?limit=50"   # прогреваем кэш
-  docker compose stop db >/dev/null 2>&1
+  docker compose stop mongo >/dev/null 2>&1
   sleep 2
   request GET "$EVENTS/health";  check "events-service /health при остановленной БД → 503" 503
   request GET "$USERS/health";   check "users-service /health при остановленной БД → 503" 503
   request GET "$EVENTS/events?limit=50"; check "закэшированный список отдаётся без БД" 200 HIT
   request GET "$EVENTS/events?limit=7";  check "незакэшированный запрос → 503, без падения" 503
-  docker compose start db >/dev/null 2>&1
+  docker compose start mongo >/dev/null 2>&1
   for _ in $(seq 1 30); do
     request GET "$EVENTS/health"; [ "$STATUS" = 200 ] && break; sleep 1
   done

@@ -6,8 +6,8 @@ from functools import wraps
 
 import jwt
 from django.conf import settings
-from django.contrib.auth import get_user_model
 
+from . import store
 from .errors import error_response
 
 
@@ -15,10 +15,10 @@ def create_access_token(user):
     """Выпускает подписанный JWT с сроком действия из настроек."""
     now = datetime.now(timezone.utc)
     payload = {
-        "sub": str(user.pk),
-        "username": user.username,
-        "email": user.email,
-        "role": user.role,
+        "sub": user["_id"],
+        "username": user["username"],
+        "email": user["email"],
+        "role": user["role"],
         "iss": settings.JWT_ISSUER,
         "iat": now,
         "exp": now + timedelta(minutes=settings.JWT_EXPIRES_MINUTES),
@@ -70,13 +70,11 @@ def require_auth(view):
         except jwt.InvalidTokenError:
             return _unauthorized("InvalidToken", "Токен недействителен")
 
-        user_model = get_user_model()
-        try:
-            user = user_model.objects.get(pk=claims.get("sub"))
-        except (user_model.DoesNotExist, ValueError, TypeError):
+        user = store.get(claims.get("sub"))
+        if user is None:
             return _unauthorized("InvalidToken", "Пользователь из токена не найден")
 
-        if not user.is_active:
+        if not user["is_active"]:
             return _unauthorized("InactiveUser", "Учётная запись отключена")
 
         request.auth_user = user
@@ -95,7 +93,7 @@ def require_role(*roles):
             user = getattr(request, "auth_user", None)
             if user is None:
                 return _unauthorized()
-            if user.role not in roles:
+            if user["role"] not in roles:
                 return error_response(
                     403,
                     "Forbidden",

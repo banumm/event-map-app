@@ -8,37 +8,191 @@
 
 Подробнее о бизнес-задаче и user stories — в [docs/requirements.md](docs/requirements.md).
 
+**Итоговая версия (экзамен):** два вида микросервисов — **Django** (users-service) и
+**Flask** (events-service, attendance-service), база данных **MongoDB**, JWT и роли,
+**Docker**, развёртывание в **Kubernetes**, тесты и CI. Для демонстрации есть
+**веб-интерфейс** (карта, вход, создание событий, отметки участия, журнал API).
+
+## Быстрый старт
+
+### Kubernetes (Docker Desktop) — режим демонстрации на экзамене
+
+Требования: Docker Desktop с включённым Kubernetes (Settings → Kubernetes → Enable
+Kubernetes), Git Bash на Windows.
+
+```bash
+cp .env.example .env              # заполнить пароли и секреты (латиница и цифры)
+bash scripts/k8s_deploy.sh        # собрать образы и развернуть в namespace event-map
+bash scripts/seed_demo.sh --k8s   # демо-данные: учётки с ролями и 20 мероприятий
+```
+
+Интерфейс: **http://localhost:30080**. Проверка:
+
+```bash
+kubectl -n event-map get pods
+bash scripts/smoke_test.sh --k8s  # сквозная проверка через интерфейс
+bash scripts/k8s_demo.sh scale    # attendance-service 1 → 3 → 1, events-service не трогаем
+bash scripts/k8s_demo.sh update   # новая версия events-service, attendance-service работает
+bash scripts/k8s_demo.sh rollback # откат events-service
+```
+
+Удалить всё из кластера: `kubectl delete namespace event-map`.
+
+### Docker Compose
+
+```bash
+cp .env.example .env
+docker compose up -d --build --wait
+bash scripts/seed_demo.sh
+bash scripts/smoke_test.sh        # с --db-down — ещё и отказ базы данных
+```
+
+Интерфейс: **http://localhost:8080**. API напрямую (для Postman / curl):
+
+| Сервис | URL |
+|---|---|
+| users-service | http://localhost:8000/health |
+| events-service | http://localhost:5001/health, `/metrics` |
+| attendance-service | http://localhost:5002/health |
+
+Остановка: `docker compose down` (данные MongoDB сохраняются в томе `mongodata`),
+`docker compose down -v` — с удалением данных.
+
 ## Архитектура
 
-![Архитектурная схема](docs/architecture.svg)
+```mermaid
+flowchart LR
+  B[Браузер] -->|HTTP :30080 / :8080| F[frontend<br/>nginx + веб-интерфейс]
+  F -->|/api/users| U[users-service<br/>Django]
+  F -->|/api/events| E[events-service<br/>Flask ×2 реплики]
+  F -->|/api/attendance| A[attendance-service<br/>Flask]
+  A -->|GET /events/id<br/>тайм-аут, повторы| E
+  U --> MU[(users_db)]
+  E --> ME[(events_db)]
+  A --> MA[(attendance_db)]
+  subgraph M[MongoDB 7 · StatefulSet + PVC]
+    MU
+    ME
+    MA
+  end
+```
 
-Клиент публично обращается к **Events Service** и **Attendance Service**.
-**Attendance Service** перед отметкой участия проверяет, что событие существует, через
-`GET /events/{id}` в **Events Service** (тайм-аут, повторы, `503` при недоступности —
-`attendance-service/events_client.py`).
-**Users Service** выдаёт JWT; Events и Attendance проверяют подпись, срок действия
-и роль локально общим секретом, не храня общую сессию. Сам Users Service
-находится во внутренней зоне и наружу не публикуется (кроме API аутентификации).
+- Браузер обращается только к **frontend** (nginx): он отдаёт интерфейс и проксирует
+  `/api/*` к сервисам — один origin, без CORS. Внутренний `GET /users/{id}` (с email)
+  наружу закрыт.
+- **users-service** выдаёт JWT; events и attendance проверяют подпись, срок и роль
+  локально общим секретом, без обращения к users-service.
+- **attendance-service** перед отметкой проверяет, что событие существует, через
+  `GET /events/{id}` (`attendance-service/events_client.py`: тайм-аут, повторы, `503`).
+- **Своя база у каждого сервиса** (database per service) в одном экземпляре MongoDB
+  и своя учётная запись, которая видит только свою базу
+  ([docker/mongo/init-users.js](docker/mongo/init-users.js)).
 
-## Сервисы
-
-| Сервис | Ответственность | Владеет данными | Стек | Порт |
+| Сервис | Ответственность | Данные (MongoDB) | Стек | Порт |
 |---|---|---|---|---|
-| **events-service** | CRUD мероприятий: название, описание, локация, дата/время, категория | events, categories | Flask | 5001 |
-| **attendance-service** | Отметки "пойду / интересно", счётчики участников | attendance-записи (user↔event) | Flask | 5002 |
-| **users-service** | Регистрация, логин, JWT, роли (user / organizer / admin), профиль | users, roles | Django | 8000 |
+| **users-service** | Регистрация, вход, JWT, роли (user / organizer / admin) | `users_db.users` | Django 5 | 8000 |
+| **events-service** | CRUD мероприятий, фильтры, сортировка, кэш | `events_db.events`, `categories`, `cache_state` | Flask 3 | 5001 |
+| **attendance-service** | Отметки «пойду / интересно / не пойду», счётчики | `attendance_db.attendance` | Flask 3 | 5002 |
+| **frontend** | Веб-интерфейс, обратный прокси | — | nginx 1.27 | 8080 |
 
-**Почему такой стек:**
-- **Flask** для Events и Attendance — обоим сервисам нужен простой, лёгкий CRUD/REST без
-  сложной админки; Flask даёт минимум лишнего кода.
-- **Django** для Users — нужна полноценная система аутентификации, хеширование паролей,
-  управление пользователями и готовая админ-панель (`django.contrib.auth`, `django.contrib.admin`).
+**Почему такой стек:** Flask — лёгкий REST без лишнего для простых CRUD-сервисов;
+Django — готовые хэширование паролей (Argon2), валидаторы, middleware и management-команды
+для сервиса учётных записей. ORM Django не используется: данные в MongoDB.
+
+## Модель данных MongoDB
+
+Документы, а не таблицы: категория мероприятия **встроена** в документ события
+(`category: {id, name}`) — список и фильтр читаются одним запросом без соединений;
+справочник `categories` хранится отдельно. Координаты — GeoJSON-точка
+(`location: {type: "Point", coordinates: [lng, lat]}`) с индексом `2dsphere`.
+Структуру документов дополнительно проверяет сама MongoDB — **валидатор `$jsonSchema`**
+у каждой коллекции: документ с широтой 999 или ролью «superuser» отклоняется, даже если
+обойти API. Схема и индексы создаются при старте контейнера (`init_db`) — идемпотентно,
+как миграции. Подробно: [events-service/docs/db_schema.md](events-service/docs/db_schema.md).
+
+| Коллекция | Ключевые поля | Индексы |
+|---|---|---|
+| `users_db.users` | `_id` (UUID), `username`, `email`, `password_hash`, `role`, `created_at` | уникальные `username_lower`, `email_lower` |
+| `events_db.events` | `_id`, `title`, `description`, `location`, `starts_at`, `category{id,name}`, `organizer_id` | `starts_at`, `category.name+starts_at`, `organizer_id`, `location` (2dsphere) |
+| `events_db.categories` | `_id`, `name`, `slug` | уникальные `name`, `slug` |
+| `attendance_db.attendance` | `_id`, `event_id`, `user_id`, `status` | уникальный `(event_id, user_id)` |
+
+## Kubernetes
+
+Манифесты — [k8s/](k8s/): namespace `event-map`, ConfigMap, **Secret создаётся
+скриптом из локального `.env`** (в репозитории секретов нет), MongoDB — StatefulSet с
+PersistentVolumeClaim, сервисы — Deployment + Service.
+
+- **Обновление без простоя**: `RollingUpdate` с `maxUnavailable: 0`, `maxSurge: 1`;
+  под получает трафик только после `readinessProbe` (`/health` — с проверкой своей БД).
+- **Независимость сервисов**: readiness attendance-service — `/ready` (только своя БД),
+  поэтому обновление или сбой events-service не выводит attendance-service из балансировки.
+- **Масштабирование**: `kubectl scale`; events-service по умолчанию в 2 репликах.
+  Кэш согласован между репликами через счётчик поколений в MongoDB.
+- В `/health` каждый сервис возвращает `version` и `instance` (имя пода) — видно,
+  какая реплика и какая версия ответила; это же показывает вкладка «Состояние системы».
+- **CI** разворачивает систему в кластере **kind**, выполняет smoke-тест через интерфейс,
+  масштабирование и rolling update с подсчётом неуспешных запросов (ожидается 0).
+
+## Веб-интерфейс
+
+`frontend/` — статическая страница (HTML/CSS/JS, карта Leaflet + OpenStreetMap) и nginx.
+
+- **Мероприятия**: карта и список, фильтры по категории и датам, сортировка, страницы;
+  карточка события со счётчиками и кнопками «Пойду / Интересно / Не пойду».
+- **Организатор / admin**: создание (точку можно выбрать щелчком по карте),
+  изменение и удаление; ошибки валидации сервера показываются по полям.
+- **Мои отметки**, **Пользователи** (только admin), **Состояние системы** — `/health`
+  трёх сервисов (версия, под, БД) и кнопки проверки доступа (без токена → 401,
+  роль user → 403).
+- **Журнал API** внизу страницы: каждый запрос с методом, статусом, `X-Cache`,
+  `X-Request-ID`, телом запроса и ответа (пароль и токен скрыты).
+
+## Основные эндпоинты
+
+| Метод | Путь | Доступ |
+|---|---|---|
+| POST | `/auth/register` | публично |
+| POST | `/auth/login` | публично |
+| GET | `/auth/me` | любой валидный JWT |
+| GET | `/users` | admin |
+| GET | `/users/{id}` | внутренний (users-service) |
+| GET | `/events`, `/events/{id}` | публично; `?category=&date_from=&date_to=&sort=&page=&limit=` |
+| POST / PUT / PATCH / DELETE | `/events`, `/events/{id}` | organizer/admin; чужие события — только admin |
+| POST | `/attendance` | любой JWT; своё участие (admin — любое); повтор меняет статус |
+| GET | `/attendance/event/{id}` | публично |
+| GET | `/attendance/user/{id}` | сам пользователь или admin |
+| GET | `/health` (все сервисы), `/ready` (attendance) | публично; `503`, если недоступна зависимость |
+| GET | `/metrics` (все сервисы) | метрики Prometheus |
+
+Контракт events-service: [events-service/openapi.yaml](events-service/openapi.yaml).
+
+## Тестирование
+
+```bash
+python -m pip install -r users-service/requirements.txt -r events-service/requirements.txt \
+  -r attendance-service/requirements.txt -r requirements-dev.txt
+python scripts/run_tests.py       # все тесты + отчёт coverage
+```
+
+Тесты используют MongoDB в памяти процесса (**mongomock**, `MONGO_URL=mongomock://`):
+каждый тест получает чистую базу с теми же индексами, что и в контейнере.
+Реальная MongoDB проверяется в CI: `docker compose` + smoke-тест и развёртывание в kind.
+
+| Сервис | Тестов | Покрытие |
+|---|---:|---:|
+| users-service | 35 | 91% |
+| events-service | 54 | 92% |
+| attendance-service | 29 | 91% |
+| **Итого** | **118** | **≈92%** |
+
+## История работ
 
 ## ПР4: аутентификация, авторизация, валидация и ошибки
 
-- **Модель пользователя**: `users-service/accounts/models.py`, миграция
-  `accounts/migrations/0001_initial.py`. Поля: `username`, `email` (уникальный),
-  `password` (только хэш Argon2), `role`, `date_joined` (дата регистрации).
+- **Модель пользователя** (с экзамена — документ MongoDB, `users-service/accounts/store.py`):
+  `username`, `email` (уникальные без учёта регистра), `password_hash` (только хэш Argon2),
+  `role`, `is_active`, `created_at`.
 - **Регистрация**: `POST /auth/register` — валидация логина/email/пароля, проверка
   уникальности, хэширование Argon2. Дубликат возвращает `409 Conflict`.
 - **Вход**: `POST /auth/login` — принимает `username` или `email`, при ошибке `401`,
@@ -65,7 +219,7 @@
 Причина: сервисы разделены, и events-service/attendance-service должны проверять
 пользователя без обращения к сессионному хранилищу users-service. JWT подписывается
 общим секретом `JWT_SECRET`; секрет и issuer задаются переменными окружения.
-Django-сессии оставлены только для админ-панели. Ограничение JWT — отзыв токена до
+Ограничение JWT — отзыв токена до
 истечения срока не поддерживается (в токене есть `jti`, при необходимости можно
 добавить blacklist).
 
@@ -77,10 +231,11 @@ Django-сессии оставлены только для админ-панел
 - **Покрытие ≈85%** по трём сервисам: users-service — 88%, events-service — 82%,
   attendance-service — 93%. Отчёт и комментарий по слабым местам —
   [docs/testing.md](docs/testing.md).
-- **Изоляция тестов**: отдельная тестовая БД Django, отдельный `test_events.db`
-  с миграциями Alembic и очисткой таблиц, очистка in-memory attendance-хранилища.
+- **Изоляция тестов** (на момент ПР5): отдельная тестовая БД Django, отдельный
+  `test_events.db` с миграциями Alembic, очистка in-memory хранилища. С экзамена —
+  MongoDB в памяти процесса (mongomock), чистая база на каждый тест.
 - **Проверка безопасности**: чек-лист в [docs/testing.md](docs/testing.md#4-чек-лист-проверки-безопасности-api)
-  — ORM вместо конкатенации SQL, отсутствие хэша пароля в ответах, корректные
+  — запросы к БД через драйвер с параметрами (без склейки строк), отсутствие хэша пароля в ответах, корректные
   401/403, mass assignment, валидация, stack trace.
 - **Найдено и исправлено**: на `/auth/login` и `/auth/register` не было
   ограничения частоты запросов. Добавлен in-memory rate limiter
@@ -93,8 +248,8 @@ Django-сессии оставлены только для админ-панел
 
 **Выбран вариант Б — кэширование.** Карта запрашивает `GET /events` при каждом открытии,
 сдвиге и смене фильтра, а события меняются редко: чтений на порядки больше, чем записей.
-Кэш с коротким TTL снимает с БД самый частый и самый дорогой запрос (JOIN категорий +
-`COUNT` + сортировка), а сброс при изменении события не даёт показать устаревшие время
+Кэш с коротким TTL снимает с БД самый частый и самый дорогой запрос (подсчёт +
+сортировка + страница), а сброс при изменении события не даёт показать устаревшие время
 или место проведения.
 
 - `events-service/cache.py` — потокобезопасный TTL-кэш в памяти процесса
@@ -102,8 +257,10 @@ Django-сессии оставлены только для админ-панел
   страницы и фильтров) и `GET /events/{id}`.
 - Статус в заголовке ответа `X-Cache: MISS | HIT | STALE | BYPASS`; на `HIT` запросов к БД
   нет (метрика `db_queries_total` не растёт).
-- **Инвалидация:** `POST`/`PUT`/`PATCH`/`DELETE` после commit сбрасывают все списки и
-  карточку изменённого события.
+- **Инвалидация:** `POST`/`PUT`/`PATCH`/`DELETE` после записи сбрасывают все списки и
+  карточку изменённого события. В Kubernetes у каждой реплики свой кэш, поэтому
+  запись ещё увеличивает счётчик «поколения» в MongoDB (`cache_state`), и остальные
+  реплики, увидев новое поколение, очищают свой кэш (`services.sync_cache_with_replicas`).
 - **Ошибочный путь:** при недоступной БД — `503 ServiceUnavailable` без падения и
   зависания (тайм-аут подключения 3 с); если в кэше есть просроченная копия
   (до `EVENTS_CACHE_STALE_SECONDS=300`), она отдаётся с `X-Cache: STALE`.
@@ -114,238 +271,47 @@ Django-сессии оставлены только для админ-панел
 ## ПР7: контейнеризация, развёртывание и наблюдаемость
 
 - **Dockerfile** у каждого сервиса: `python:3.12-slim`, зависимости отдельным слоем,
-  пользователь `app` (не root), запуск через **gunicorn**.
-- **docker-compose.yml**: `db` (PostgreSQL 16, том `pgdata`) + три сервиса в сети
-  `backend`, обращение по имени сервиса, healthcheck у каждого, `depends_on` по
-  состоянию `healthy`.
+  непривилегированный пользователь (UID 10001), запуск через **gunicorn**.
 - **Секреты** — только в `.env` (в `.gitignore`); шаблон [.env.example](.env.example).
   Без `.env` compose не стартует (`${VAR:?…}`).
-- **Миграции при развёртывании** — `docker-entrypoint.sh`: `alembic upgrade head` /
-  `manage.py migrate` до старта приложения.
-- **/health** проверяет зависимости: БД (events, users), events-service (attendance);
-  при сбое — `503` и описание в `checks`.
+- **Подготовка БД при развёртывании** — `docker-entrypoint.sh` (до экзамена —
+  `alembic upgrade head` / `manage.py migrate`, теперь — `init_db`).
+- **/health** проверяет зависимости; при сбое — `503` и описание в `checks`.
 - **Наблюдаемость**: JSON-логи (время, уровень, сервис, `request_id`), заголовок
-  `X-Request-ID` (пробрасывается между сервисами), `GET /metrics` в формате Prometheus
-  (`http_requests_total`, `http_request_duration_seconds_sum`, `cache_*`, `db_queries_total`).
-- **CI** — [.github/workflows/ci.yml](../.github/workflows/ci.yml): ruff → тесты +
-  coverage → сборка образов → `docker compose up --wait` → `scripts/smoke_test.sh --db-down`.
-- Протокол финальной проверки — [docs/deploy-check.md](docs/deploy-check.md).
-- Отчёт последнего запуска CI (`docker compose ps`, вывод smoke-теста — 32 проверки,
-  логи кэша) автоматически сохраняется в ветку
-  [`ci-results`](https://github.com/banumm/event-map-app/tree/ci-results).
+  `X-Request-ID`, `GET /metrics` в формате Prometheus.
+- Протокол проверки ПР7 (на PostgreSQL, до экзамена) — [docs/deploy-check.md](docs/deploy-check.md).
 
-## СРС №1: презентация
+## СРС №1 и СРС №2
 
-- [СРС1_Фамилия_Имя_Группа.pptx](docs/srs1/СРС1_Фамилия_Имя_Группа.pptx) — 17 слайдов, 16:9.
-- [СРС1_Фамилия_Имя_Группа.pdf](docs/srs1/СРС1_Фамилия_Имя_Группа.pdf) — PDF-версия.
-- [docs/security.md](docs/security.md) — анализ угроз OWASP API Top 10 и меры защиты.
-- [docs/srs1/build_presentation.py](docs/srs1/build_presentation.py) — генератор презентации и диаграмм.
-- [docs/srs1/README.md](docs/srs1/README.md) — что заменить перед сдачей и как пересобрать.
+- СРС1: [docs/srs1/](docs/srs1/) — презентация, PDF, анализ угроз [docs/security.md](docs/security.md).
+- СРС2: `bash scripts/seed_demo.sh` — демо-данные; `bash scripts/demo_protocol.sh` —
+  пробный прогон демонстрации с чистого состояния, результат —
+  [docs/demo-protocol.md](docs/demo-protocol.md).
 
-Перед сдачей заменить `Фамилия Имя, группа ____` на реальные данные, вставить
-ссылку на Kanban, ветку и SHA последнего коммита. Пересборка:
+## Экзамен: что изменилось после СРС2
 
-```bash
-python docs/srs1/build_presentation.py
-```
-
-## СРС №2: итоговая демонстрация
-
-- **Демо-данные** (п. 5.3): `bash scripts/seed_demo.sh` создаёт учётки `demo_organizer`
-  (organizer) и `demo_user` (user) с паролем из `DEMO_PASSWORD`, администратор создаётся
-  при старте из `DJANGO_ADMIN_*`; 20 вымышленных мероприятий в 5 категориях —
-  `scripts/demo_events.jsonl`. Повторный запуск не дублирует данные.
-- **Пробный прогон демонстрации** (таблица 4, приложение Б):
-  `bash scripts/demo_protocol.sh` — с чистого состояния (`docker compose down -v`)
-  выполняет все 13 шагов регламента плюс проверки ограничения целостности, транзакции
-  и хранения пароля и записывает фактические результаты в
-  [docs/demo-protocol.md](docs/demo-protocol.md). Тот же сценарий выполняется в CI.
-- **Сортировка списка**: `GET /events?sort=-starts_at` (`starts_at`, `title`,
-  `created_at`, «-» — по убыванию), см. `events-service/openapi.yaml`.
-
-## Как запустить
-
-### Вся система через Docker Compose (рекомендуется)
-
-Требования: Docker 24+ с Compose v2; для `smoke_test.sh` — bash, curl, python3
-(на Windows — Git Bash). Команды выполняются в папке проекта `event-map-app/`
-внутри репозитория.
-
-```bash
-cp .env.example .env              # заполнить POSTGRES_USER/PASSWORD, JWT_SECRET, DJANGO_SECRET_KEY
-docker compose up -d --build --wait
-docker compose ps                 # все сервисы healthy
-bash scripts/seed_demo.sh         # демо-данные: учётки с разными ролями и 20 мероприятий
-bash scripts/smoke_test.sh        # сквозная проверка (с --db-down — ещё и отказ БД)
-```
-
-| Сервис | URL |
-|---|---|
-| users-service | http://localhost:8000/health |
-| events-service | http://localhost:5001/health, `/metrics` |
-| attendance-service | http://localhost:5002/health |
-
-Остановка: `docker compose down` (данные БД сохраняются в томе `pgdata`),
-`docker compose down -v` — с удалением данных.
-
-### Локально без Docker
-
-Требования: Python 3.12.
-
-Общий секрет JWT должен совпадать во всех сервисах (по умолчанию
-`dev-jwt-secret-change-me`; для реального окружения задайте свой `JWT_SECRET`).
-
-### Users Service (Django)
-```bash
-cd users-service
-pip install -r requirements.txt
-cp .env.example .env              # при необходимости
-python manage.py migrate
-python manage.py create_admin --username admin --email admin@example.com --password 'StrongPass123'
-python manage.py runserver 0.0.0.0:8000
-# http://localhost:8000/health
-```
-
-### Events Service (Flask)
-```bash
-cd events-service
-pip install -r requirements.txt
-cp .env.example .env              # DATABASE_URL и JWT_SECRET
-alembic upgrade head
-python app.py
-# http://localhost:5001
-```
-
-Контракт API: `openapi.yaml`, описание — `docs/api.md`, примеры — `docs/examples.http`.
-Проверки: `python verify.py` (CRUD + JWT + роли), `verify_schema.py`, `verify_persistence.py`,
-`verify_tx.py`.
-
-### Attendance Service (Flask)
-```bash
-cd attendance-service
-pip install -r requirements.txt
-cp .env.example .env              # JWT_SECRET должен совпадать
-python app.py
-# http://localhost:5002
-python verify.py
-```
-
-## Основные эндпоинты
-
-| Метод | Путь | Доступ |
+| Требование методички | Было | Стало |
 |---|---|---|
-| POST | `/auth/register` | публично |
-| POST | `/auth/login` | публично |
-| GET | `/auth/me` | любой валидный JWT |
-| GET | `/users` | admin |
-| GET | `/users/{id}` | внутренний (users-service) |
-| GET | `/events`, `/events/{id}` | публично |
-| POST / PUT / PATCH / DELETE | `/events`, `/events/{id}` | organizer/admin; чужие события — только admin |
-| POST | `/attendance` | любой JWT; своё участие (admin — любое) |
-| GET | `/attendance/event/{id}` | публично |
-| GET | `/attendance/user/{id}` | сам пользователь или admin |
-| GET | `/health` (все сервисы) | публично; `503`, если недоступна зависимость |
-| GET | `/metrics` (все сервисы) | метрики Prometheus (во внутренней сети) |
-
-## Тестирование
-
-Установить тестовые зависимости и запустить все наборы с отчётом о покрытии:
-
-```bash
-python -m pip install -r requirements-dev.txt
-python scripts/run_tests.py
-```
-
-Или по отдельности:
-
-```bash
-cd users-service
-python manage.py test
-
-cd events-service
-python -m pytest -q
-
-cd attendance-service
-python -m pytest -q
-```
-
-Количество тестов (покрытие — замер ПР5, подробнее в [docs/testing.md](docs/testing.md);
-актуальные цифры печатает `scripts/run_tests.py` и job `test` в CI):
-
-| Сервис | Тестов (ПР5) | Тестов (ПР7) | Покрытие (ПР5) |
-|---|---:|---:|---:|
-| users-service | 28 | 31 | 88% |
-| events-service | 28 | 49 | 82% |
-| attendance-service | 16 | 24 | 93% |
-| **Итого** | **72** | **104** | **≈85%** |
-
-Тесты изолированы: Django создаёт отдельную тестовую БД и откатывает
-транзакции; events-service использует `test_events.db`, миграции Alembic и
-очистку таблиц перед каждым тестом; attendance-service очищает in-memory
-хранилище. Рабочие данные не затрагиваются.
-
-Чек-лист безопасности API и описание исправленной проблемы (rate limiting) —
-в [docs/testing.md](docs/testing.md#4-чек-лист-проверки-безопасности-api).
+| База данных MongoDB | PostgreSQL / SQLite, Alembic | MongoDB 7, валидаторы `$jsonSchema`, индексы, база и учётка на сервис |
+| Развёртывание в Kubernetes | Docker Compose | `k8s/` + `scripts/k8s_deploy.sh`, rolling update, масштабирование, CI в kind |
+| Демонстрация | HTTP-запросы | веб-интерфейс + журнал API |
+| Хранение отметок | память процесса (терялись при перезапуске) | коллекция `attendance`, повторная отметка не дублируется |
 
 ## Структура репозитория
 
 ```
 event-map-app/                ← корень репозитория
-├── .github/workflows/ci.yml  ← ПР7: CI (lint → tests → docker → smoke)
+├── .github/workflows/ci.yml  ← CI: lint → tests → docker compose → Kubernetes (kind)
 └── event-map-app/            ← проект
-├── README.md
-├── docker-compose.yml       ← ПР7: db + 3 сервиса
-├── .env.example             ← ПР7: переменные compose без значений
-├── ruff.toml                ← конфигурация линтера
-├── docker/postgres/         ← init-скрипт: БД на сервис
-├── requirements-dev.txt     ← pytest + coverage
-├── scripts/
-│   ├── run_tests.py         ← все тесты + отчёт coverage
-│   └── smoke_test.sh        ← ПР7: сквозная проверка в контейнерах
-├── docs/
-│   ├── requirements.md      ← user stories
-│   ├── architecture.svg
-│   ├── auth.md              ← ПР4: модель, JWT, роли, ошибки
-│   ├── auth-check.md        ← ПР4: протокол проверки доступа
-│   ├── testing.md           ← ПР5: тесты, покрытие, чек-лист безопасности
-│   ├── async-scenario.md    ← ПР6: протокол проверки кэша
-│   ├── deploy-check.md      ← ПР7: протокол проверки в контейнерах
-│   ├── security.md          ← OWASP API Top 10
-│   └── srs1/                ← СРС1: PPTX, PDF, диаграммы, генератор
-├── events-service/
-│   ├── Dockerfile, docker-entrypoint.sh  ← ПР7: образ + миграции на старте
-│   ├── app.py               ← точка входа, /health с проверкой БД
-│   ├── cache.py             ← ПР6: TTL-кэш
-│   ├── observability.py     ← ПР7: JSON-логи, X-Request-ID, /metrics
-│   ├── api.py               ← маршруты (защита JWT, X-Cache)
-│   ├── auth.py              ← проверка JWT/ролей
-│   ├── errors.py            ← единый формат ошибок
-│   ├── services.py          ← бизнес-логика и проверка владельца
-│   ├── validation.py        ← валидация входных данных
-│   ├── models.py, database.py, repository/
-│   ├── alembic/versions/    ← миграции
-│   ├── openapi.yaml         ← контракт REST API
-│   ├── tests/               ← pytest: unit + API
-│   ├── verify.py            ← сквозной автотест CRUD + auth
-│   └── docs/                ← api.md, examples.http, db_schema.md
-├── attendance-service/
-│   ├── Dockerfile
-│   ├── app.py               ← защита JWT, /health с проверкой events-service
-│   ├── events_client.py     ← вызов events-service: тайм-аут, повторы, 503
-│   ├── observability.py
-│   ├── auth.py, errors.py, validation.py
-│   ├── tests/               ← pytest: unit + API
-│   └── verify.py
-└── users-service/
-    ├── Dockerfile, docker-entrypoint.sh
-    ├── manage.py
-    ├── config/              ← settings (DATABASE_URL, LOGGING), urls
-    ├── accounts/            ← модель User, JWT, views, errors, middleware
-    │   ├── auth.py, ratelimit.py
-    │   ├── observability.py ← ПР7: JSON-логи, X-Request-ID, /metrics
-    │   ├── migrations/0001_initial.py
-    │   ├── management/commands/create_admin.py
-    │   ├── tests.py         ← API-тесты
-    │   └── tests_unit.py    ← unit-тесты
-    └── requirements.txt
+    ├── docker-compose.yml    ← mongo + 3 сервиса + frontend
+    ├── .env.example          ← переменные без значений
+    ├── docker/mongo/         ← init-users.js: учётная запись на сервис
+    ├── k8s/                  ← манифесты Kubernetes, kind-config.yaml
+    ├── frontend/             ← веб-интерфейс (html/) + nginx (default.conf.template)
+    ├── scripts/              ← run_tests.py, smoke_test.sh, seed_demo.sh,
+    │                           k8s_deploy.sh, k8s_demo.sh, demo_protocol.sh
+    ├── docs/                 ← требования, отчёты ПР, протоколы
+    ├── users-service/        ← Django: accounts/store.py (MongoDB), views, auth, ratelimit
+    ├── events-service/       ← Flask: database.py, repository/, services.py, cache.py, init_db.py
+    └── attendance-service/   ← Flask: store.py (MongoDB), events_client.py
 ```

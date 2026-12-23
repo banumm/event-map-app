@@ -1,0 +1,66 @@
+# attendance-service (Flask): отметки «пойду / интересно», проверяет событие в events-service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: attendance-service
+  namespace: event-map
+  labels: { app: attendance-service }
+spec:
+  selector: { app: attendance-service }
+  ports:
+    - name: http
+      port: 5002
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: attendance-service
+  namespace: event-map
+  labels: { app: attendance-service, app.kubernetes.io/part-of: event-map }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: attendance-service }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app: attendance-service }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: attendance-service
+          image: event-map/attendance-service:6.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5002
+          envFrom:
+            - configMapRef: { name: event-map-config }
+          env:
+            - name: ATTENDANCE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: ATTENDANCE_DB_PASSWORD } }
+            - name: MONGO_URL
+              value: mongodb://attendance_app:$(ATTENDANCE_DB_PASSWORD)@mongo:27017/attendance_db?authSource=attendance_db
+            - name: MONGO_DB
+              value: attendance_db
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: JWT_SECRET } }
+          # /ready проверяет только свою базу: сбой или обновление events-service
+          # не выводит attendance-service из балансировки.
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket: { port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }

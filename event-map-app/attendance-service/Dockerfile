@@ -7,15 +7,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PORT=5002
 
+# Версия образа видна в /health: по ней проверяется обновление в Kubernetes.
+ARG APP_VERSION=6.0.0
+ENV APP_VERSION=${APP_VERSION}
+
 WORKDIR /app
-RUN groupadd --system app && useradd --system --gid app --home-dir /app app
+RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --home-dir /app app
 
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY --chown=app:app . .
+COPY --chown=10001:10001 . .
 
-USER app
+# Числовой UID: Kubernetes (runAsNonRoot) может проверить, что это не root.
+USER 10001
 EXPOSE 5002
 
 # Отметки хранятся в памяти процесса — поэтому один воркер с потоками.

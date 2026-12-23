@@ -13,6 +13,8 @@ import logging
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 
+from pymongo.errors import PyMongoError
+
 from .errors import ApiError, error_response
 
 logger = logging.getLogger("users-service")
@@ -49,8 +51,16 @@ class UnifiedErrorMiddleware:
                 "BadRequest",
                 "Тело запроса не является корректным JSON",
             )
+        if isinstance(exception, PyMongoError):
+            return self._db_unavailable(exception)
         logger.exception("Необработанная ошибка users-service")
         return error_response(500)
+
+    @staticmethod
+    def _db_unavailable(exc):
+        logger.error("database unavailable",
+                     extra={"event": "db.unavailable", "error": str(exc)[:300]})
+        return error_response(503, details=[{"field": None, "message": "database unavailable"}])
 
     def __call__(self, request):
         try:
@@ -77,6 +87,8 @@ class UnifiedErrorMiddleware:
                 "BadRequest",
                 "Тело запроса не является корректным JSON",
             )
+        except PyMongoError as exc:
+            return self._db_unavailable(exc)
         except Exception:
             logger.exception("Необработанная ошибка users-service")
             return error_response(500)

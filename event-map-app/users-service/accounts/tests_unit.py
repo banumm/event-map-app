@@ -1,7 +1,5 @@
 """Модульные тесты бизнес-логики users-service (без сети и базы данных)."""
 
-from types import SimpleNamespace
-
 import jwt
 from django.test import RequestFactory, SimpleTestCase
 
@@ -111,22 +109,22 @@ class JsonBodyTests(SimpleTestCase):
 
 class TokenTests(SimpleTestCase):
     def test_token_contains_required_claims(self):
-        user = SimpleNamespace(
-            pk=7,
-            username="alice",
-            email="alice@example.com",
-            role="organizer",
-        )
+        user = {
+            "_id": "user-7",
+            "username": "alice",
+            "email": "alice@example.com",
+            "role": "organizer",
+        }
         token = create_access_token(user)
         claims = decode_token(token)
-        self.assertEqual(claims["sub"], "7")
+        self.assertEqual(claims["sub"], "user-7")
         self.assertEqual(claims["role"], "organizer")
         self.assertEqual(claims["iss"], "event-map-users-service")
         self.assertIn("exp", claims)
         self.assertIn("jti", claims)
 
     def test_token_signed_with_other_secret_is_rejected(self):
-        user = SimpleNamespace(pk=1, username="a", email="a@example.com", role="user")
+        user = {"_id": "u1", "username": "a", "email": "a@example.com", "role": "user"}
         token = create_access_token(user)
         with self.assertRaises(jwt.InvalidTokenError):
             jwt.decode(
@@ -141,13 +139,14 @@ class UserPayloadTests(SimpleTestCase):
     def test_payload_has_no_password_or_hash(self):
         from datetime import datetime, timezone
 
-        user = SimpleNamespace(
-            id=1,
-            username="alice",
-            email="alice@example.com",
-            role="user",
-            date_joined=datetime.now(timezone.utc),
-        )
+        user = {
+            "_id": "8d1f0c2e-0000-4000-8000-000000000001",
+            "username": "alice",
+            "email": "alice@example.com",
+            "role": "user",
+            "password_hash": "argon2$argon2id$v=19$...",
+            "created_at": datetime.now(timezone.utc),
+        }
         payload = _user_payload(user)
         self.assertNotIn("password", payload)
         self.assertNotIn("password_hash", payload)

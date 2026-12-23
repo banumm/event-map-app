@@ -2,7 +2,7 @@
 Users Service — конфигурация Django.
 
 Зона ответственности: регистрация, логин, профиль, роли (user / organizer / admin),
-выдача JWT. Владеет данными: users, roles.
+выдача JWT. Владеет данными: коллекция users в MongoDB (база users_db).
 
 Пароли хранятся только в виде хэша Argon2 (PASSWORD_HASHERS).
 JWT подписывается общим секретом JWT_SECRET: тот же секрет проверяют
@@ -11,7 +11,6 @@ events-service и attendance-service.
 
 import os
 from pathlib import Path
-from urllib.parse import unquote, urlparse
 
 from dotenv import load_dotenv
 
@@ -34,13 +33,8 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# ORM Django не используется: данные хранятся в MongoDB (accounts/store.py).
 INSTALLED_APPS = [
-    "django.contrib.admin",
-    "django.contrib.auth",
-    "django.contrib.contenttypes",
-    "django.contrib.sessions",
-    "django.contrib.messages",
-    "django.contrib.staticfiles",
     "accounts",
 ]
 
@@ -49,60 +43,22 @@ MIDDLEWARE = [
     "accounts.observability.ObservabilityMiddleware",
     "accounts.middleware.UnifiedErrorMiddleware",
     "django.middleware.security.SecurityMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
-    "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "django.contrib.messages.middleware.MessageMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
 
-TEMPLATES = [
-    {
-        "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
-        "APP_DIRS": True,
-        "OPTIONS": {
-            "context_processors": [
-                "django.template.context_processors.debug",
-                "django.template.context_processors.request",
-                "django.contrib.auth.context_processors.auth",
-                "django.contrib.messages.context_processors.messages",
-            ],
-        },
-    },
-]
-
 WSGI_APPLICATION = "config.wsgi.application"
 
-def _database_from_url(url):
-    """
-    DATABASE_URL → настройки Django (ПР7). Поддерживаются:
-        postgresql://user:password@host:5432/dbname
-        sqlite:///absolute/path.db   (или пусто — локальный db.sqlite3)
-    """
-    if not url or url.startswith("sqlite"):
-        path = url.split("sqlite:///", 1)[1] if url and "sqlite:///" in url else ""
-        return {"ENGINE": "django.db.backends.sqlite3", "NAME": path or BASE_DIR / "db.sqlite3"}
-    parsed = urlparse(url)
-    if parsed.scheme not in {"postgres", "postgresql", "postgresql+psycopg2"}:
-        raise ValueError(f"Неподдерживаемая схема DATABASE_URL: {parsed.scheme}")
-    return {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": parsed.path.lstrip("/"),
-        "USER": unquote(parsed.username or ""),
-        "PASSWORD": unquote(parsed.password or ""),
-        "HOST": parsed.hostname or "",
-        "PORT": str(parsed.port or 5432),
-        # Явный тайм-аут: /health и запросы не зависают при остановленной БД.
-        "OPTIONS": {"connect_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT_SECONDS", "3"))},
-        "CONN_MAX_AGE": 60,
-        "CONN_HEALTH_CHECKS": True,
-    }
+# MongoDB (ПР3 → экзамен): своя база users_db в общем кластере MongoDB.
+#   MONGO_URL=mongodb://user:password@host:27017/?authSource=admin
+#   MONGO_URL=mongomock://   — база в памяти процесса (только для тестов)
+MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
+MONGO_DB = os.environ.get("MONGO_DB", "users_db")
+MONGO_TIMEOUT_MS = int(os.environ.get("MONGO_TIMEOUT_MS", "3000"))
 
-
-DATABASES = {"default": _database_from_url(os.environ.get("DATABASE_URL", ""))}
+# Реляционная БД Django не нужна: ORM не используется.
+DATABASES = {}
 
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",
@@ -110,8 +66,6 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
     "django.contrib.auth.hashers.BCryptSHA256PasswordHasher",
 ]
-
-AUTH_USER_MODEL = "accounts.User"
 
 JWT_SECRET = os.environ.get("JWT_SECRET", "dev-jwt-secret-change-me")
 JWT_ALGORITHM = os.environ.get("JWT_ALGORITHM", "HS256")
@@ -127,8 +81,6 @@ TIME_ZONE = "Asia/Almaty"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Структурированные логи в stdout (ПР7): одна JSON-строка на событие.
 LOGGING = {
@@ -144,5 +96,3 @@ LOGGING = {
         "django.request": {"level": "ERROR"},
     },
 }
-
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

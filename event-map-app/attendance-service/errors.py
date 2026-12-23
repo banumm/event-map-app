@@ -1,5 +1,8 @@
 """Единый формат ошибок attendance-service."""
 
+import logging
+
+from pymongo.errors import ConnectionFailure
 from flask import jsonify
 from werkzeug.exceptions import HTTPException
 
@@ -54,6 +57,14 @@ def register_error_handlers(app):
         elif err.code == 405:
             message = "Метод не поддерживается для этого ресурса"
         return error_response(err.code, code, message)
+
+    @app.errorhandler(ConnectionFailure)
+    def handle_db_unavailable(err):
+        logging.getLogger("attendance-service").error(
+            "database unavailable", extra={"event": "db.unavailable", "error": str(err)[:300]})
+        return error_response(503, "ServiceUnavailable",
+                              "База данных временно недоступна, повторите запрос позже",
+                              [{"field": None, "message": "database unavailable"}])
 
     @app.errorhandler(Exception)
     def handle_internal_error(err):

@@ -1,4 +1,4 @@
-# CI Event Map (ПР7): зависимости → линтер → тесты (ПР5–ПР7) → сборка образов → запуск в контейнерах.
+# CI Event Map: линтер → тесты → сборка образов и запуск в docker compose → развёртывание в Kubernetes (kind).
 # Проект лежит во вложенной папке event-map-app/, поэтому у всех шагов задан working-directory.
 name: CI
 
@@ -74,8 +74,10 @@ jobs:
       - name: Create .env for CI (random secrets, not stored in repo)
         run: |
           cp .env.example .env
-          sed -i "s/^POSTGRES_USER=.*/POSTGRES_USER=eventmap/" .env
-          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+          sed -i "s/^MONGO_ROOT_USER=.*/MONGO_ROOT_USER=root/" .env
+          for v in MONGO_ROOT_PASSWORD USERS_DB_PASSWORD EVENTS_DB_PASSWORD ATTENDANCE_DB_PASSWORD; do
+            sed -i "s/^$v=.*/$v=$(openssl rand -hex 16)/" .env
+          done
           sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
           sed -i "s/^DJANGO_SECRET_KEY=.*/DJANGO_SECRET_KEY=$(openssl rand -hex 32)/" .env
           sed -i "s/^DJANGO_ADMIN_USERNAME=.*/DJANGO_ADMIN_USERNAME=demo_admin/" .env
@@ -84,7 +86,7 @@ jobs:
           sed -i "s/^DEMO_PASSWORD=.*/DEMO_PASSWORD=$(openssl rand -hex 12)/" .env
       - name: Build images
         run: docker compose build
-      - name: Start system (migrations applied on start)
+      - name: Start system (MongoDB schema prepared on start)
         run: docker compose up -d --wait --wait-timeout 180
       - name: Smoke test inside containers
         run: |
@@ -105,7 +107,7 @@ jobs:
             echo "## events-service: события кэша и БД (ПР6)"
             echo '```'
             docker compose logs --no-color --no-log-prefix events-service \
-              | grep -E '"event": "(cache|db|migrations)\.' | head -40 || true
+              | grep -E '"event": "(cache|db)\.' | head -40 || true
             echo '```'
             echo "## attendance-service → events-service"
             echo '```'
@@ -141,3 +143,59 @@ jobs:
       - name: Stop
         if: always()
         run: docker compose down -v
+
+  kubernetes:
+    name: Kubernetes (kind) deploy + scale + rolling update
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create .env for CI (random secrets, not stored in repo)
+        run: |
+          cp .env.example .env
+          sed -i "s/^MONGO_ROOT_USER=.*/MONGO_ROOT_USER=root/" .env
+          for v in MONGO_ROOT_PASSWORD USERS_DB_PASSWORD EVENTS_DB_PASSWORD ATTENDANCE_DB_PASSWORD; do
+            sed -i "s/^$v=.*/$v=$(openssl rand -hex 16)/" .env
+          done
+          sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
+          sed -i "s/^DJANGO_SECRET_KEY=.*/DJANGO_SECRET_KEY=$(openssl rand -hex 32)/" .env
+          sed -i "s/^DJANGO_ADMIN_USERNAME=.*/DJANGO_ADMIN_USERNAME=demo_admin/" .env
+          sed -i "s/^DJANGO_ADMIN_EMAIL=.*/DJANGO_ADMIN_EMAIL=admin@demo.example/" .env
+          sed -i "s/^DJANGO_ADMIN_PASSWORD=.*/DJANGO_ADMIN_PASSWORD=$(openssl rand -hex 12)/" .env
+          sed -i "s/^DEMO_PASSWORD=.*/DEMO_PASSWORD=$(openssl rand -hex 12)/" .env
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: event-map
+          config: event-map-app/k8s/kind-config.yaml
+      - name: Deploy (images → kind, Secret из .env, манифесты k8s/)
+        run: KIND_CLUSTER=event-map bash scripts/k8s_deploy.sh
+      - name: Seed demo data
+        run: bash scripts/seed_demo.sh --k8s
+      - name: Smoke test through the web UI proxy
+        run: |
+          set -o pipefail
+          bash scripts/smoke_test.sh --k8s | tee k8s-smoke.txt
+      - name: Scale one service, rolling update of another (zero failed requests)
+        run: |
+          set -o pipefail
+          KIND_CLUSTER=event-map bash scripts/k8s_demo.sh all | tee k8s-demo.txt
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## kubectl get all -n event-map"
+            echo '```'; kubectl -n event-map get deploy,statefulset,svc,pods -o wide; echo '```'
+            echo "## scripts/smoke_test.sh --k8s"
+            echo '```'; cat k8s-smoke.txt 2>/dev/null; echo '```'
+            echo "## scripts/k8s_demo.sh all"
+            echo '```'; cat k8s-demo.txt 2>/dev/null; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Pod logs on failure
+        if: failure()
+        run: |
+          kubectl -n event-map get events --sort-by=.lastTimestamp | tail -40
+          for d in users-service events-service attendance-service frontend; do
+            echo "--- $d"; kubectl -n event-map logs deploy/$d --tail=60 || true
+          done
+          kubectl -n event-map logs statefulset/mongo --tail=60 || true

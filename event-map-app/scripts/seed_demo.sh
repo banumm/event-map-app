@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Начальные данные для демонстрации (СРС2, п. 5.3).
 #
-#   bash scripts/seed_demo.sh
+#   bash scripts/seed_demo.sh          # docker compose (порты 8000 / 5001)
+#   bash scripts/seed_demo.sh --k8s    # Kubernetes: через интерфейс http://localhost:30080
 #
 # Создаёт через API учётные записи с разными ролями и 20 вымышленных
 # мероприятий из scripts/demo_events.jsonl (5 категорий, декабрь–январь).
@@ -13,6 +14,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env ] && { set -a; . ./.env; set +a; }
 
+if [ "${1:-}" = "--k8s" ]; then
+  USERS_URL=${USERS_URL:-http://localhost:30080/api/users}
+  EVENTS_URL=${EVENTS_URL:-http://localhost:30080/api/events}
+fi
 USERS=${USERS_URL:-http://localhost:8000}
 EVENTS=${EVENTS_URL:-http://localhost:5001}
 PASS=${DEMO_PASSWORD:?задайте DEMO_PASSWORD в .env (пароль демо-учёток)}

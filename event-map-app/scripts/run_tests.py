@@ -6,7 +6,7 @@
     python scripts/run_tests.py
 
 Скрипт последовательно запускает:
-    users-service      — Django TestCase + SimpleTestCase;
+    users-service      — Django SimpleTestCase + mongomock;
     events-service     — pytest (unit + Flask test client);
     attendance-service — pytest (unit + Flask test client).
 
@@ -32,7 +32,7 @@ SERVICES = [
             sys.executable, "-m", "coverage", "run",
             "--source=accounts",
             "--omit=accounts/tests.py,accounts/tests_unit.py,"
-            "accounts/migrations/*,accounts/management/*",
+            "accounts/management/*",
             "manage.py", "test", "--verbosity", "1",
         ],
     },
@@ -42,7 +42,7 @@ SERVICES = [
         "command": [
             sys.executable, "-m", "coverage", "run",
             "--source=.",
-            "--omit=tests/*,verify*.py,alembic/*",
+            "--omit=tests/*,init_db.py",
             "-m", "pytest", "-q",
         ],
     },
@@ -52,7 +52,7 @@ SERVICES = [
         "command": [
             sys.executable, "-m", "coverage", "run",
             "--source=.",
-            "--omit=tests/*,verify.py",
+            "--omit=tests/*",
             "-m", "pytest", "-q",
         ],
     },

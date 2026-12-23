@@ -5,8 +5,8 @@
 #   bash scripts/demo_protocol.sh --skip-tests    # без шага 13 «тесты» (например, в CI)
 #   TESTS_LOG=docs/test-run.txt bash scripts/demo_protocol.sh   # взять вывод уже выполненных тестов
 #
-# Требуется заполненный .env (POSTGRES_*, JWT_SECRET, DJANGO_SECRET_KEY,
-# DJANGO_ADMIN_*, DEMO_PASSWORD). ВНИМАНИЕ: шаг 1 удаляет контейнеры и тома
+# Требуется заполненный .env (MONGO_*, *_DB_PASSWORD, JWT_SECRET,
+# DJANGO_SECRET_KEY, DJANGO_ADMIN_*, DEMO_PASSWORD). ВНИМАНИЕ: шаг 1 удаляет контейнеры и тома
 # проекта (docker compose down -v) — данные демо-базы будут пересозданы.
 #
 # Результат: таблица фактических результатов в docs/demo-protocol.md
@@ -48,8 +48,10 @@ token() {  # user → access_token
   http POST "$USERS/auth/login" "{\"username\":\"$1\",\"password\":\"$2\"}"
   field access_token
 }
-psql_events() { docker compose exec -T db psql -U "$POSTGRES_USER" -d events_db -tAc "$1" 2>&1 | tr -d '\r'; }
-psql_users()  { docker compose exec -T db psql -U "$POSTGRES_USER" -d users_db  -tAc "$1" 2>&1 | tr -d '\r'; }
+mongo_js() {  # БАЗА 'JS' → вывод mongosh (под администратором кластера)
+  docker compose exec -T mongo mongosh --quiet -u "$MONGO_ROOT_USER" -p "$MONGO_ROOT_PASSWORD" \
+    --authenticationDatabase admin "$1" --eval "$2" 2>&1 | tr -d '\r'
+}
 
 row() {  # шаг действие ожидаемо факт ok(0/1)
   local mark="✔"
@@ -69,11 +71,11 @@ row 1 "Чистое состояние окружения" "Контейнеры
 docker compose up -d --build --wait --wait-timeout 300 >/tmp/demo_up.log 2>&1
 UP=$?
 HEALTHY=$(docker compose ps --format '{{.Service}} {{.Health}}' | grep -c healthy || true)
-MIG_EV=$(psql_events "select version_num from alembic_version")
-MIG_US=$(psql_users "select count(*) from django_migrations")
-row 2 "Запуск docker compose up" "Контейнеры запущены, миграции применены" \
-  "exit $UP; healthy: $HEALTHY из 4; alembic_version = $MIG_EV; django_migrations: $MIG_US" \
-  "$([ "$UP" = 0 ] && [ "$HEALTHY" = 4 ] && [ "$MIG_EV" = 0003 ] && echo 1 || echo 0)"
+IDX_EV=$(mongo_js events_db 'print(db.events.getIndexes().length)' | tail -1)
+IDX_US=$(mongo_js users_db 'print(db.users.getIndexes().length)' | tail -1)
+row 2 "Запуск docker compose up" "Контейнеры запущены, схема БД подготовлена" \
+  "exit $UP; healthy: $HEALTHY из 5; индексов events: $IDX_EV, users: $IDX_US" \
+  "$([ "$UP" = 0 ] && [ "$HEALTHY" = 5 ] && [ "${IDX_EV:-0}" -ge 5 ] && [ "${IDX_US:-0}" -ge 3 ] && echo 1 || echo 0)"
 bash scripts/seed_demo.sh > /tmp/demo_seed.log 2>&1
 SEEDED=$(grep -o 'Итого в базе: [0-9]*' /tmp/demo_seed.log | grep -o '[0-9]*$')
 echo "    демо-данные: $SEEDED событий, учётки demo_organizer / demo_user / ${DJANGO_ADMIN_USERNAME:-admin}"
@@ -135,7 +137,7 @@ row 10 "Сценарий ПР6 (кэш): успешный путь" "Ожида�
   "1-й запрос X-Cache: $K1, 2-й: $K2; в журнале cache.hit: $HITLOG" "$([ "$K1" = MISS ] && [ "$K2" = HIT ] && echo 1 || echo 0)"
 
 BEFORE=$(curl -s "$EVENTS/events?limit=1" | tr -d '\n' | sed -n 's/.*"total": *\([0-9]*\).*/\1/p')
-docker compose stop db >/dev/null 2>&1; sleep 2
+docker compose stop mongo >/dev/null 2>&1; sleep 2
 http GET "$EVENTS/events?limit=7"; S1=$CODE; K3=$(xcache)
 http GET "$EVENTS/events?limit=9"; S2=$CODE; E3=$(field code)
 UNAV=$(docker compose logs --no-color --no-log-prefix events-service 2>/dev/null | grep -c '"db.unavailable"' || true)
@@ -150,7 +152,7 @@ row 12 "Остановка БД, повторный GET /health" "Приложе
   "/health → $H, status = $HS; контейнер events-service запущен: $([ "$RUNNING" = 1 ] && echo да || echo нет)" \
   "$([ "$H" = 503 ] && [ "$RUNNING" = 1 ] && echo 1 || echo 0)"
 
-docker compose start db >/dev/null 2>&1
+docker compose start mongo >/dev/null 2>&1
 for _ in $(seq 1 40); do http GET "$EVENTS/health"; [ "$CODE" = 200 ] && break; sleep 2; done
 docker compose restart >/dev/null 2>&1
 docker compose up -d --wait --wait-timeout 180 >/dev/null 2>&1
@@ -183,13 +185,17 @@ CI=$(curl -s "https://api.github.com/repos/banumm/event-map-app/actions/runs?bra
 row 13 "Запуск тестов и статус конвейера CI" "Тесты пройдены, последний запуск успешен" "$TESTS; CI (main): ${CI:-нет данных}" "$([ "$TR" = 0 ] && echo 1 || echo 0)"
 
 # ------------------------------------------------------------------ доп. проверки (ПР3, ПР4)
-CK=$(psql_events "insert into events (id,title,description,lat,lng,starts_at,category_id,organizer_id,created_at,updated_at) select 'x','Check','x',999,0,now(),id,'o',now(),now() from categories limit 1" | head -1)
-row 14 "ПР3: ограничение целостности (lat = 999)" "Вставка отклонена CHECK-ограничением" "$CK" "$(echo "$CK" | grep -q ck_events_lat_range && echo 1 || echo 0)"
-TX=$(docker compose exec -T events-service python verify_tx.py 2>&1 | tr -d '\r' | grep -E 'откатил|ИТОГ' | paste -sd ';' -)
-# Без обрезки ${TX:0:N}: в Git Bash она режет по байтам и портит кириллицу.
-row 15 "ПР3: транзакция (verify_tx.py)" "При сбое в середине операция откатывается целиком" "$TX" "$(echo "$TX" | grep -q 'прошли' && echo 1 || echo 0)"
-HASH=$(psql_users "select left(password, 30) from accounts_user where username='demo_user'")
-row 16 "ПР4: хранение пароля" "В БД только хеш" "accounts_user.password = ${HASH}…" "$(echo "$HASH" | grep -q '^argon2' && echo 1 || echo 0)"
+# Вставка в обход API прямо в MongoDB: широта 999 вне диапазона [-90, 90].
+CK=$(mongo_js events_db 'try { db.events.insertOne({_id:"x",title:"Check",description:"x",location:{type:"Point",coordinates:[0.0,999.0]},starts_at:new Date(),category:{id:"c",name:"concert"},organizer_id:"o",created_at:new Date(),updated_at:new Date()}); print("ВСТАВЛЕНО") } catch (e) { print(e.codeName + ": " + e.errmsg) }' | tail -1)
+row 14 "Модель данных: валидатор \$jsonSchema (lat = 999)" "Вставка в обход API отклонена самой MongoDB" "$CK" "$(echo "$CK" | grep -q 'DocumentValidationFailure' && echo 1 || echo 0)"
+EVID=$(curl -s "$EVENTS/events?limit=1" | tr -d '\n' | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p')
+http POST "http://localhost:5002/attendance" "{\"event_id\":\"$EVID\",\"status\":\"going\"}" "$USR"; A1=$CODE
+http POST "http://localhost:5002/attendance" "{\"event_id\":\"$EVID\",\"status\":\"interested\"}" "$USR"; A2=$CODE
+NREC=$(curl -s "http://localhost:5002/attendance/event/$EVID" | tr -d '\n' | grep -o '"user_id"' | wc -l | tr -d ' ')
+row 15 "Уникальный индекс (event_id, user_id)" "Повторная отметка меняет статус, а не дублирует запись" \
+  "1-я отметка $A1, повторная $A2; записей пользователя по событию: $NREC" "$([ "$A1$A2" = 201200 ] && [ "$NREC" = 1 ] && echo 1 || echo 0)"
+HASH=$(mongo_js users_db 'print(db.users.findOne({username:"demo_user"}).password_hash.slice(0, 30))' | tail -1)
+row 16 "ПР4: хранение пароля" "В БД только хеш" "users.password_hash = ${HASH}…" "$(echo "$HASH" | grep -q '^argon2' && echo 1 || echo 0)"
 
 # ------------------------------------------------------------------ протокол
 # Корень репозитория — на уровень выше папки проекта (так и в CI, и в локальном клоне).

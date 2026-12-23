@@ -1,0 +1,11 @@
+# Кластер kind для CI (и для локального запуска без Docker Desktop):
+#   kind create cluster --name event-map --config k8s/kind-config.yaml
+# NodePort 30080 (интерфейс) пробрасывается на localhost:30080 хоста.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 30080
+        protocol: TCP

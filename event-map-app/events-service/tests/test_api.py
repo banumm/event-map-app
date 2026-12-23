@@ -213,9 +213,9 @@ def test_unknown_route_returns_unified_error(client):
 # ---------------------------------------------------------------------------
 
 def _db_down(*args, **kwargs):
-    from sqlalchemy.exc import OperationalError
+    from pymongo.errors import ServerSelectionTimeoutError
 
-    raise OperationalError("SELECT 1", {}, Exception("connection refused (test)"))
+    raise ServerSelectionTimeoutError("connection refused (test)")
 
 
 def _db_queries():

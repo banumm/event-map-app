@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Event Map — мероприятия на карте</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e4572e' d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+      <span>Event Map</span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="events">Мероприятия</button>
+      <button class="tab" data-view="mine" data-requires="auth">Мои отметки</button>
+      <button class="tab" data-view="users" data-requires="admin">Пользователи</button>
+      <button class="tab" data-view="status">Состояние системы</button>
+    </nav>
+    <div class="account" id="account">
+      <button class="btn primary" id="loginBtn">Войти</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Мероприятия: фильтры + список + карта -->
+    <section class="view active" id="view-events">
+      <aside class="sidebar">
+        <div class="filters">
+          <label>Категория
+            <select id="fCategory">
+              <option value="">Все</option>
+              <option value="concert">Концерты</option>
+              <option value="lecture">Лекции</option>
+              <option value="exhibition">Выставки</option>
+              <option value="meetup">Встречи</option>
+              <option value="workshop">Мастер-классы</option>
+            </select>
+          </label>
+          <label>С даты <input type="date" id="fFrom"></label>
+          <label>По дату <input type="date" id="fTo"></label>
+          <label>Сортировка
+            <select id="fSort">
+              <option value="starts_at">Сначала ближайшие</option>
+              <option value="-starts_at">Сначала поздние</option>
+              <option value="title">По названию А–Я</option>
+              <option value="-created_at">Новые добавленные</option>
+            </select>
+          </label>
+        </div>
+        <div class="list-head">
+          <span id="listCount">Загрузка…</span>
+          <button class="btn primary small" id="createBtn" hidden>+ Создать</button>
+        </div>
+        <ul class="event-list" id="eventList"></ul>
+        <div class="pager">
+          <button class="btn small" id="prevPage">←</button>
+          <span id="pageInfo">1</span>
+          <button class="btn small" id="nextPage">→</button>
+        </div>
+      </aside>
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-hint" id="mapHint" hidden>Щёлкните по карте, чтобы выбрать место мероприятия</div>
+      </div>
+    </section>
+
+    <!-- Мои отметки -->
+    <section class="view" id="view-mine">
+      <div class="page">
+        <h2>Мои отметки</h2>
+        <p class="muted">Мероприятия, на которые вы отметились. Данные хранит attendance-service.</p>
+        <ul class="card-list" id="mineList"></ul>
+      </div>
+    </section>
+
+    <!-- Пользователи (admin) -->
+    <section class="view" id="view-users">
+      <div class="page">
+        <h2>Пользователи</h2>
+        <p class="muted">Доступно только роли admin: GET /users в users-service.</p>
+        <table class="table">
+          <thead><tr><th>Логин</th><th>Email</th><th>Роль</th><th>Зарегистрирован</th></tr></thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Состояние системы -->
+    <section class="view" id="view-status">
+      <div class="page">
+        <h2>Состояние системы</h2>
+        <p class="muted">Ответы /health каждого сервиса. Обновляется каждые 5 секунд.</p>
+        <div class="status-grid" id="statusGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Журнал запросов к API: что ушло на сервер и что вернулось -->
+  <section class="apilog" id="apilog">
+    <button class="apilog-toggle" id="apilogToggle">
+      <span>Журнал API</span><span class="apilog-last" id="apilogLast"></span><span class="chev">▴</span>
+    </button>
+    <div class="apilog-body">
+      <ul id="apilogList"></ul>
+      <pre id="apilogDetail" class="json">Выберите запрос, чтобы увидеть ответ сервера.</pre>
+    </div>
+  </section>
+
+  <!-- Модальное окно: карточка мероприятия -->
+  <dialog id="eventDialog" class="dialog">
+    <form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form>
+    <div id="eventDetail"></div>
+  </dialog>
+
+  <!-- Модальное окно: создание / редактирование -->
+  <dialog id="formDialog" class="dialog">
+    <form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form>
+    <h2 id="formTitle">Новое мероприятие</h2>
+    <form id="eventForm" class="form" novalidate>
+      <label>Название <input name="title" maxlength="100" required></label>
+      <label>Описание <textarea name="description" rows="3" maxlength="2000" required></textarea></label>
+      <div class="row">
+        <label>Категория
+          <select name="category">
+            <option value="concert">Концерт</option>
+            <option value="lecture">Лекция</option>
+            <option value="exhibition">Выставка</option>
+            <option value="meetup">Встреча</option>
+            <option value="workshop">Мастер-класс</option>
+          </select>
+        </label>
+        <label>Начало <input type="datetime-local" name="starts_at" required></label>
+      </div>
+      <div class="row">
+        <label>Широта <input name="lat" type="number" step="any" required></label>
+        <label>Долгота <input name="lng" type="number" step="any" required></label>
+        <button type="button" class="btn small pick" id="pickOnMap">На карте</button>
+      </div>
+      <ul class="field-errors" id="formErrors"></ul>
+      <div class="actions">
+        <button type="button" class="btn" id="formCancel">Отмена</button>
+        <button type="submit" class="btn primary" id="formSubmit">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Модальное окно: вход и регистрация -->
+  <dialog id="authDialog" class="dialog narrow">
+    <form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form>
+    <div class="segmented">
+      <button class="seg active" data-mode="login">Вход</button>
+      <button class="seg" data-mode="register">Регистрация</button>
+    </div>
+    <form id="authForm" class="form" novalidate>
+      <label>Логин или email <input name="username" autocomplete="username" required></label>
+      <label class="reg-only" hidden>Email <input name="email" type="email" autocomplete="email"></label>
+      <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+      <label class="reg-only" hidden>Роль
+        <select name="role">
+          <option value="user">Посетитель (user)</option>
+          <option value="organizer">Организатор (organizer)</option>
+        </select>
+      </label>
+      <ul class="field-errors" id="authErrors"></ul>
+      <button type="submit" class="btn primary wide" id="authSubmit">Войти</button>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

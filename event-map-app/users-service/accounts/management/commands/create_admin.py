@@ -5,13 +5,12 @@
         --password 'StrongPass123'
 """
 
-from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError, transaction
 
-User = get_user_model()
+from accounts import store
 
 
 class Command(BaseCommand):
@@ -35,26 +34,16 @@ class Command(BaseCommand):
         if len(password) < 8:
             raise CommandError("Пароль должен содержать минимум 8 символов")
 
-        if User.objects.filter(username__iexact=username).exists():
+        if store.username_taken(username):
             raise CommandError("Логин уже занят")
-        if User.objects.filter(email__iexact=email).exists():
+        if store.email_taken(email):
             raise CommandError("Email уже зарегистрирован")
 
         try:
-            with transaction.atomic():
-                user = User.objects.create_user(
-                    username=username,
-                    email=email,
-                    password=password,
-                    role=User.ROLE_ADMIN,
-                    is_staff=True,
-                    is_superuser=True,
-                )
-        except IntegrityError as exc:
+            user = store.create(username, email, make_password(password), role="admin")
+        except store.DuplicateKeyError as exc:
             raise CommandError("Пользователь уже существует") from exc
 
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"Создан администратор {user.username} (id={user.id})"
-            )
-        )
+        self.stdout.write(self.style.SUCCESS(
+            f"Создан администратор {user['username']} (id={user['_id']})"
+        ))

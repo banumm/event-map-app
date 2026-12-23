@@ -77,3 +77,44 @@ def test_keys_are_normalized():
     assert list_key(1, 20, None, None, None) == list_key(1, 20, "", "", "")
     assert list_key(1, 20, "concert", None, None) != list_key(2, 20, "concert", None, None)
     assert event_key("abc") == "events:item:abc"
+
+
+# ---------------------------------------------------------------------------
+# Kubernetes: согласование кэша между репликами через MongoDB
+# ---------------------------------------------------------------------------
+
+def test_write_in_other_replica_clears_local_cache(client, monkeypatch):
+    import services
+    from database import collection
+
+    monkeypatch.setattr(services, "CACHE_SYNC_SECONDS", 0)
+    assert client.get("/events").headers["X-Cache"] == "MISS"
+    assert client.get("/events").headers["X-Cache"] == "HIT"
+
+    # Другой под записал событие и увеличил поколение кэша в общей базе.
+    collection("cache_state").update_one({"_id": "events"}, {"$inc": {"generation": 1}},
+                                         upsert=True)
+    assert client.get("/events").headers["X-Cache"] == "MISS"
+    assert client.get("/events").headers["X-Cache"] == "HIT"
+
+
+def test_sync_is_rate_limited_and_survives_db_outage(client, monkeypatch):
+    import services
+    from pymongo.errors import ServerSelectionTimeoutError
+
+    from observability import metrics
+
+    monkeypatch.setattr(services, "CACHE_SYNC_SECONDS", 3600)
+    client.get("/events")
+    checks = metrics.value("cache_sync_checks_total")
+    client.get("/events")
+    client.get("/events")
+    assert metrics.value("cache_sync_checks_total") == checks  # не чаще интервала
+
+    services.reset_cache_sync()
+
+    def down(*args, **kwargs):
+        raise ServerSelectionTimeoutError("down")
+
+    monkeypatch.setattr(services, "_read_generation", down)
+    assert client.get("/events").headers["X-Cache"] == "HIT"  # сбой сверки не ломает чтение

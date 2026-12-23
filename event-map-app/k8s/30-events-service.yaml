@@ -1,0 +1,64 @@
+# events-service (Flask): мероприятия, кэш (ПР6), владелец сам меняет свои события.
+apiVersion: v1
+kind: Service
+metadata:
+  name: events-service
+  namespace: event-map
+  labels: { app: events-service }
+spec:
+  selector: { app: events-service }
+  ports:
+    - name: http
+      port: 5001
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: events-service
+  namespace: event-map
+  labels: { app: events-service, app.kubernetes.io/part-of: event-map }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: events-service }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # обновление без простоя
+  template:
+    metadata:
+      labels: { app: events-service }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: events-service
+          image: event-map/events-service:6.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5001
+          envFrom:
+            - configMapRef: { name: event-map-config }
+          env:
+            - name: EVENTS_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: EVENTS_DB_PASSWORD } }
+            - name: MONGO_URL
+              value: mongodb://events_app:$(EVENTS_DB_PASSWORD)@mongo:27017/events_db?authSource=events_db
+            - name: MONGO_DB
+              value: events_db
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: JWT_SECRET } }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket: { port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }

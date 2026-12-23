@@ -1,0 +1,7 @@
+# Все ресурсы Event Map живут в отдельном пространстве имён.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: event-map
+  labels:
+    app.kubernetes.io/part-of: event-map

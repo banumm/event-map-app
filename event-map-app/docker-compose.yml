@@ -1,6 +1,9 @@
-# Event Map — вся система одной командой (ПР7):
+# Event Map — вся система одной командой (docker compose):
 #   cp .env.example .env   # и заполнить значения
 #   docker compose up -d --build
+#   открыть http://localhost:8080  — веб-интерфейс
+#
+# Развёртывание в Kubernetes — см. k8s/ и scripts/k8s_deploy.sh.
 #
 # Секреты здесь не хранятся: значения подставляются из .env (он в .gitignore).
 # Сервисы обращаются друг к другу по имени сервиса в общей сети, не по localhost.
@@ -15,29 +18,33 @@ x-app-common: &app-common
     options: { max-size: "10m", max-file: "3" }
 
 services:
-  db:
-    image: postgres:16-alpine
+  mongo:
+    image: mongo:7.0
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?задайте POSTGRES_USER в .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
-      POSTGRES_DB: events_db
-      USERS_DB_NAME: users_db
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?задайте MONGO_ROOT_USER в .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?задайте MONGO_ROOT_PASSWORD в .env}
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:?задайте USERS_DB_PASSWORD в .env}
+      EVENTS_DB_PASSWORD: ${EVENTS_DB_PASSWORD:?задайте EVENTS_DB_PASSWORD в .env}
+      ATTENDANCE_DB_PASSWORD: ${ATTENDANCE_DB_PASSWORD:?задайте ATTENDANCE_DB_PASSWORD в .env}
     volumes:
-      - pgdata:/var/lib/postgresql/data           # именованный том: данные переживают перезапуск
-      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+      - mongodata:/data/db                       # именованный том: данные переживают перезапуск
+      - ./docker/mongo/init-users.js:/docker-entrypoint-initdb.d/10-init-users.js:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d events_db"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
       interval: 5s
-      timeout: 3s
-      retries: 10
+      timeout: 5s
+      retries: 20
+      start_period: 10s
     networks: [backend]
 
   users-service:
     <<: *app-common
     build: ./users-service
+    image: event-map/users-service:6.0.0
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/users_db
+      MONGO_URL: mongodb://users_app:${USERS_DB_PASSWORD}@mongo:27017/users_db?authSource=users_db
+      MONGO_DB: users_db
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?задайте DJANGO_SECRET_KEY в .env}
       DJANGO_DEBUG: "0"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,users-service
@@ -51,7 +58,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports: ["8000:8000"]
     depends_on:
-      db: { condition: service_healthy }
+      mongo: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -62,8 +69,10 @@ services:
   events-service:
     <<: *app-common
     build: ./events-service
+    image: event-map/events-service:6.0.0
     environment:
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/events_db
+      MONGO_URL: mongodb://events_app:${EVENTS_DB_PASSWORD}@mongo:27017/events_db?authSource=events_db
+      MONGO_DB: events_db
       JWT_SECRET: ${JWT_SECRET:?задайте JWT_SECRET в .env}
       JWT_ISSUER: event-map-users-service
       EVENTS_CACHE_TTL_SECONDS: ${EVENTS_CACHE_TTL_SECONDS:-60}
@@ -71,7 +80,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports: ["5001:5001"]
     depends_on:
-      db: { condition: service_healthy }
+      mongo: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:5001/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -82,7 +91,10 @@ services:
   attendance-service:
     <<: *app-common
     build: ./attendance-service
+    image: event-map/attendance-service:6.0.0
     environment:
+      MONGO_URL: mongodb://attendance_app:${ATTENDANCE_DB_PASSWORD}@mongo:27017/attendance_db?authSource=attendance_db
+      MONGO_DB: attendance_db
       JWT_SECRET: ${JWT_SECRET:?задайте JWT_SECRET в .env}
       JWT_ISSUER: event-map-users-service
       EVENTS_SERVICE_URL: http://events-service:5001
@@ -91,16 +103,32 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports: ["5002:5002"]
     depends_on:
+      mongo: { condition: service_healthy }
       events-service: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:5002/health', timeout=3).status == 200 else 1)"]
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:5002/ready', timeout=3).status == 200 else 1)"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
 
+  frontend:
+    <<: *app-common
+    build: ./frontend
+    image: event-map/frontend:6.0.0
+    ports: ["8080:8080"]
+    depends_on:
+      users-service: { condition: service_healthy }
+      events-service: { condition: service_healthy }
+      attendance-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
-  pgdata:
+  mongodata:
 
 networks:
   backend:

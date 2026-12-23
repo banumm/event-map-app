@@ -1,19 +1,19 @@
 #!/bin/sh
-# Применение миграций Django и создание администратора при старте (ПР7).
+# Подготовка MongoDB (коллекция, валидатор, индексы) и создание администратора при старте.
 set -e
 
 attempts="${MIGRATION_ATTEMPTS:-10}"
 i=1
-until python manage.py migrate --noinput; do
+until python manage.py init_db; do
   if [ "$i" -ge "$attempts" ]; then
-    echo '{"level":"ERROR","service":"users-service","event":"migrations.failed"}'
+    echo '{"level":"ERROR","service":"users-service","event":"db.init_failed"}'
     exit 1
   fi
-  echo "{\"level\":\"WARNING\",\"service\":\"users-service\",\"event\":\"migrations.retry\",\"attempt\":$i}"
+  echo "{\"level\":\"WARNING\",\"service\":\"users-service\",\"event\":\"db.init_retry\",\"attempt\":$i}"
   i=$((i + 1))
   sleep 2
 done
-echo '{"level":"INFO","service":"users-service","event":"migrations.applied"}'
+echo '{"level":"INFO","service":"users-service","event":"db.ready"}'
 
 # Администратор создаётся, только если заданы переменные; повторный запуск
 # не считается ошибкой (пользователь уже есть).

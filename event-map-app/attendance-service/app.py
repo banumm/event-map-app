@@ -2,7 +2,7 @@
 Attendance Service
 
 Зона ответственности: отметки "пойду / интересно", счётчик участников.
-Владеет данными: связи user <-> event, статусы участия.
+Владеет данными: коллекция attendance в MongoDB (база attendance_db).
 
 Изменение данных защищено JWT (users-service). Обычный пользователь может
 отмечать только себя, администратор — любого пользователя.
@@ -10,19 +10,19 @@ Attendance Service
 
 import logging
 import os
-import uuid
-from datetime import datetime, timezone
+import socket
 
 from flask import Flask, jsonify, request
 
 import events_client
 import observability
+import store
 from auth import current_user, require_auth
 from errors import ApiError, error_response, register_error_handlers
 from validation import validate_attendance_payload
 
 SERVICE_NAME = "attendance-service"
-VERSION = "5.0.0"
+VERSION = os.environ.get("APP_VERSION", "6.0.0")
 
 observability.configure_logging(SERVICE_NAME, os.environ.get("LOG_LEVEL", "INFO"))
 logger = logging.getLogger(SERVICE_NAME)
@@ -30,7 +30,14 @@ logger = logging.getLogger(SERVICE_NAME)
 app = Flask(__name__)
 observability.init_app(app, SERVICE_NAME)
 
-attendance_db = {}
+# Коллекция и индексы готовятся при старте; если БД ещё недоступна, процесс
+# не падает: /health вернёт 503, запросы — понятную ошибку 503.
+try:
+    store.ensure_schema()
+    logger.info("database ready", extra={"event": "db.ready", "db": store.MONGO_DB})
+except Exception as exc:  # noqa: BLE001
+    logger.error("database unavailable at startup",
+                 extra={"event": "db.unavailable", "error": str(exc).splitlines()[0][:200]})
 
 
 def _json_body():
@@ -55,6 +62,7 @@ def root():
         },
         "endpoints": [
             {"method": "GET", "path": "/health"},
+            {"method": "GET", "path": "/ready"},
             {"method": "GET", "path": "/metrics"},
             {"method": "POST", "path": "/attendance", "auth": True},
             {"method": "GET", "path": "/attendance/event/{event_id}"},
@@ -66,8 +74,13 @@ def root():
 @app.get("/health")
 def health():
     """Состояние сервиса и его зависимости — events-service (ПР7)."""
-    checks = {"storage": {"status": "ok", "type": "in-memory"}}
+    db_ok, db_error = store.ping()
+    checks = {"database": {"status": "ok" if db_ok else "error", "backend": "mongodb"}}
     status_code = 200
+    if not db_ok:
+        checks["database"]["error"] = db_error
+        status_code = 503
+        logger.warning("health check failed", extra={"event": "health.fail", "dependency": "database"})
     if events_client.is_enabled():
         ok, error = events_client.check_health()
         checks["events_service"] = {"status": "ok" if ok else "error"}
@@ -82,8 +95,25 @@ def health():
         "status": "ok" if status_code == 200 else "degraded",
         "service": SERVICE_NAME,
         "version": VERSION,
+        "instance": socket.gethostname(),
         "checks": checks,
     }), status_code
+
+
+@app.get("/ready")
+def ready():
+    """Готовность пода для Kubernetes: только собственная база.
+
+    /health дополнительно проверяет events-service; если использовать его в
+    readinessProbe, сбой или обновление events-service выводил бы из
+    балансировки и attendance-service (каскадный отказ). Поэтому для
+    readiness — отдельная проверка без внешних зависимостей.
+    """
+    db_ok, db_error = store.ping()
+    body = {"status": "ok" if db_ok else "unavailable", "instance": socket.gethostname()}
+    if not db_ok:
+        body["error"] = db_error
+    return jsonify(body), 200 if db_ok else 503
 
 
 @app.post("/attendance")
@@ -116,19 +146,14 @@ def mark_attendance():
 
     _ensure_event_exists(data["event_id"])
 
-    record = {
-        "id": str(uuid.uuid4()),
-        "user_id": user_id,
-        "event_id": data["event_id"],
-        "status": data["status"],
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    attendance_db[record["id"]] = record
+    doc, created = store.upsert(data["event_id"], user_id, data["status"])
+    record = store.serialize(doc)
     logger.info("attendance marked", extra={
-        "event": "attendance.created", "event_id": record["event_id"],
-        "user_id": user_id, "status": record["status"],
+        "event": "attendance.created" if created else "attendance.updated",
+        "event_id": record["event_id"], "user_id": user_id, "status": record["status"],
     })
-    return jsonify(record), 201
+    # 201 — новая отметка, 200 — изменён статус существующей (повтор не дублирует).
+    return jsonify(record), 201 if created else 200
 
 
 def _ensure_event_exists(event_id):
@@ -156,13 +181,12 @@ def _ensure_event_exists(event_id):
 @app.get("/attendance/event/<event_id>")
 def get_event_attendance(event_id):
     """Публичный список участников и счётчик по конкретному мероприятию."""
-    records = [r for r in attendance_db.values() if r["event_id"] == event_id]
-    going_count = len([r for r in records if r["status"] == "going"])
-    interested_count = len([r for r in records if r["status"] == "interested"])
+    counts = store.counts_for_event(event_id)
+    records = [store.serialize(d) for d in store.for_event(event_id)]
     return jsonify({
         "event_id": event_id,
-        "going_count": going_count,
-        "interested_count": interested_count,
+        "going_count": counts.get("going", 0),
+        "interested_count": counts.get("interested", 0),
         "records": records,
     }), 200
 
@@ -179,7 +203,7 @@ def get_user_attendance(user_id):
             "Просматривать чужие отметки может только администратор",
             [{"field": "user_id", "message": "недостаточно прав"}],
         )
-    records = [r for r in attendance_db.values() if r["user_id"] == str(user_id)]
+    records = [store.serialize(d) for d in store.for_user(str(user_id))]
     return jsonify(records), 200
 
 

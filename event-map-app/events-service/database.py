@@ -1,71 +1,166 @@
 """
-Слой доступа к базе данных (соединение и сессии).
+Подключение к MongoDB и подготовка схемы (база events_db).
 
-Строка подключения задаётся ТОЛЬКО через переменную окружения DATABASE_URL
-(см. .env.example). По умолчанию — SQLite-файл events.db в каталоге сервиса;
-тот же код работает с PostgreSQL: DATABASE_URL=postgresql+psycopg2://...
+Строка подключения задаётся ТОЛЬКО через переменные окружения
+(см. .env.example и k8s/):
+    MONGO_URL=mongodb://user:password@mongo:27017/?authSource=admin
+    MONGO_DB=events_db
+    MONGO_URL=mongomock://   — база в памяти процесса (только для тестов)
+
+Коллекции:
+    categories    — справочник категорий;
+    events        — мероприятия (категория встроена в документ);
+    cache_state   — служебный счётчик поколений кэша для нескольких реплик.
+
+MongoDB — документная СБД без фиксированной схемы, поэтому структура
+документов дополнительно закреплена валидатором $jsonSchema на стороне
+самой базы: некорректный документ отклоняется, даже если обойти API.
+ensure_schema() идемпотентна и выполняется при каждом старте контейнера
+(docker-entrypoint.sh → python init_db.py) — это аналог миграций.
 """
 
 import os
-from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, event, text
-from sqlalchemy.orm import sessionmaker
+from pymongo import ASCENDING, DESCENDING, MongoClient
 
 from observability import metrics
 
 load_dotenv()
 
-DEFAULT_DATABASE_URL = "sqlite:///./events.db"
-DATABASE_URL = os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL)
+MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
+MONGO_DB = os.environ.get("MONGO_DB", "events_db")
+MONGO_TIMEOUT_MS = int(os.environ.get("MONGO_TIMEOUT_MS", "3000"))
 
-DB_CONNECT_TIMEOUT = int(os.environ.get("DB_CONNECT_TIMEOUT_SECONDS", "3"))
+CATEGORY_SCHEMA = {
+    "bsonType": "object",
+    "required": ["_id", "name", "slug", "created_at"],
+    "properties": {
+        "_id": {"bsonType": "string"},
+        "name": {"bsonType": "string", "minLength": 1, "maxLength": 50},
+        "slug": {"bsonType": "string", "minLength": 1, "maxLength": 50},
+        "created_at": {"bsonType": "date"},
+    },
+}
+
+EVENT_SCHEMA = {
+    "bsonType": "object",
+    "required": ["_id", "title", "description", "location", "starts_at",
+                 "category", "organizer_id", "created_at", "updated_at"],
+    "properties": {
+        "_id": {"bsonType": "string"},
+        "title": {"bsonType": "string", "minLength": 2, "maxLength": 100},
+        "description": {"bsonType": "string", "minLength": 1, "maxLength": 2000},
+        # GeoJSON-точка: [долгота, широта] — формат 2dsphere-индекса MongoDB.
+        "location": {
+            "bsonType": "object",
+            "required": ["type", "coordinates"],
+            "properties": {
+                "type": {"enum": ["Point"]},
+                "coordinates": {
+                    "bsonType": "array", "minItems": 2, "maxItems": 2,
+                    "items": [
+                        {"bsonType": "double", "minimum": -180, "maximum": 180},
+                        {"bsonType": "double", "minimum": -90, "maximum": 90},
+                    ],
+                },
+            },
+        },
+        "starts_at": {"bsonType": "date"},
+        "category": {
+            "bsonType": "object",
+            "required": ["id", "name"],
+            "properties": {"id": {"bsonType": "string"}, "name": {"bsonType": "string"}},
+        },
+        "organizer_id": {"bsonType": "string", "minLength": 1, "maxLength": 64},
+        "created_at": {"bsonType": "date"},
+        "updated_at": {"bsonType": "date"},
+    },
+}
+
+_client = None
 
 
-def _connect_args(url):
-    if url.startswith("sqlite"):
-        return {"check_same_thread": False}
-    if url.startswith("postgresql"):
-        # Явный тайм-аут: при остановленной БД запрос и /health не зависают.
-        return {"connect_timeout": DB_CONNECT_TIMEOUT}
-    return {}
+def get_client():
+    global _client
+    if _client is None:
+        if MONGO_URL.startswith("mongomock://"):
+            import mongomock
+
+            _client = mongomock.MongoClient(tz_aware=False)
+        else:
+            # Явные тайм-ауты: при остановленной БД запросы и /health не зависают.
+            _client = MongoClient(
+                MONGO_URL,
+                serverSelectionTimeoutMS=MONGO_TIMEOUT_MS,
+                connectTimeoutMS=MONGO_TIMEOUT_MS,
+                socketTimeoutMS=MONGO_TIMEOUT_MS * 3,
+            )
+    return _client
 
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args=_connect_args(DATABASE_URL),
-    # Проверка соединения перед выдачей из пула: после перезапуска БД
-    # «мёртвые» соединения отбрасываются, а не приводят к ошибке запроса.
-    pool_pre_ping=True,
-)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-
-@event.listens_for(engine, "before_cursor_execute")
-def _count_queries(conn, cursor, statement, parameters, context, executemany):
-    # Метрика db_queries_total доказывает, что попадание в кэш не идёт в БД.
-    metrics.inc("db_queries_total", help_text="SQL-запросы к базе данных")
+def get_db():
+    return get_client()[MONGO_DB]
 
 
-if engine.url.get_backend_name() == "sqlite":
+def collection(name):
+    return get_db()[name]
 
-    @event.listens_for(engine, "connect")
-    def _enable_sqlite_fk(dbapi_connection, connection_record):
-        # SQLite по умолчанию не проверяет внешние ключи — включаем принудительно.
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
+
+def count_query():
+    """Метрика db_queries_total: доказывает, что попадание в кэш не идёт в БД."""
+    metrics.inc("db_queries_total", help_text="Запросы к MongoDB")
+
+
+def _apply_validator(db, name, schema):
+    options = {"validator": {"$jsonSchema": schema}, "validationLevel": "strict"}
+    if name not in db.list_collection_names():
+        try:
+            db.create_collection(name, **options)
+        except (NotImplementedError, TypeError):  # mongomock: валидаторов нет
+            db.create_collection(name)
+    else:
+        try:
+            db.command("collMod", name, **options)
+        except (NotImplementedError, TypeError):
+            pass
+
+
+def ensure_schema():
+    """Коллекции, валидаторы и индексы. Повторный вызов ничего не ломает."""
+    db = get_db()
+    _apply_validator(db, "categories", CATEGORY_SCHEMA)
+    _apply_validator(db, "events", EVENT_SCHEMA)
+
+    db.categories.create_index([("name", ASCENDING)], unique=True, name="uq_category_name")
+    db.categories.create_index([("slug", ASCENDING)], unique=True, name="uq_category_slug")
+
+    events = db.events
+    # Список по умолчанию отсортирован по дате начала; фильтр по категории + дата.
+    events.create_index([("starts_at", ASCENDING), ("_id", ASCENDING)], name="ix_starts_at")
+    events.create_index([("category.name", ASCENDING), ("starts_at", ASCENDING)],
+                        name="ix_category_starts_at")
+    events.create_index([("organizer_id", ASCENDING)], name="ix_organizer")
+    events.create_index([("created_at", DESCENDING)], name="ix_created_at")
+    try:
+        events.create_index([("location", "2dsphere")], name="ix_location_geo")
+    except (NotImplementedError, TypeError, ValueError):  # mongomock
+        pass
 
 
 def utcnow():
-    """Наивное UTC-время (хранение без timezone для простоты в SQLite)."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    """Наивное UTC-время: MongoDB хранит даты в UTC с точностью до миллисекунд."""
+    return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
 
 def to_iso(dt):
-    """Сериализация datetime в ISO 8601 с суффиксом Z (формат API из ПР2)."""
-    return dt.replace(tzinfo=timezone.utc).isoformat(timespec="seconds") if dt else None
+    """Сериализация datetime в ISO 8601 с суффиксом +00:00 (формат API из ПР2)."""
+    if dt is None:
+        return None
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt.replace(tzinfo=timezone.utc).isoformat(timespec="seconds")
 
 
 def from_iso(value):
@@ -78,41 +173,17 @@ def from_iso(value):
     return dt
 
 
-@contextmanager
-def db_session(commit=True):
-    """
-    Единица работы (Unit of Work): сессия-транзакция.
-
-    Все обращения к БД выполняются внутри этого контекста. При успехе —
-    commit, при любой ошибке — rollback, затем сессия закрывается.
-    Nested-сценарии управляют транзакцией явно (verify_tx.py).
-    """
-    session = SessionLocal()
-    try:
-        yield session
-        if commit:
-            session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
-
-
 def connect_and_log():
-    """Проверяет соединение и явно логирует результат (требование ПР3)."""
-    with engine.connect() as conn:
-        conn.execute(text("SELECT 1"))
-    backend = engine.url.get_backend_name()
-    url = engine.url.render_as_string(hide_password=True)
-    return backend, url
+    """Проверяет соединение при старте (требование ПР3)."""
+    get_db().command("ping")
+    host = "mongomock" if MONGO_URL.startswith("mongomock://") else MONGO_URL.rsplit("@", 1)[-1]
+    return "mongodb", f"mongodb://{host.removeprefix('mongodb://')} db={MONGO_DB}"
 
 
 def check_database():
     """Проверка доступности БД для /health: (ok, текст ошибки или None)."""
     try:
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
+        get_db().command("ping")
         return True, None
     except Exception as exc:  # noqa: BLE001 — /health не должен падать
-        return False, str(getattr(exc, "orig", None) or exc).splitlines()[0][:200]
+        return False, (str(exc).splitlines() or [type(exc).__name__])[0][:200]

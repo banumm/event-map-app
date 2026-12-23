@@ -1,0 +1,72 @@
+# users-service (Django): регистрация, вход, JWT, роли.
+apiVersion: v1
+kind: Service
+metadata:
+  name: users-service
+  namespace: event-map
+  labels: { app: users-service }
+spec:
+  selector: { app: users-service }
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: users-service
+  namespace: event-map
+  labels: { app: users-service, app.kubernetes.io/part-of: event-map }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: users-service }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # обновление без простоя
+  template:
+    metadata:
+      labels: { app: users-service }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: users-service
+          image: event-map/users-service:6.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef: { name: event-map-config }
+          env:
+            - name: USERS_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: USERS_DB_PASSWORD } }
+            - name: MONGO_URL
+              value: mongodb://users_app:$(USERS_DB_PASSWORD)@mongo:27017/users_db?authSource=users_db
+            - name: MONGO_DB
+              value: users_db
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: JWT_SECRET } }
+            - name: DJANGO_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: DJANGO_SECRET_KEY } }
+            - name: DJANGO_ADMIN_USERNAME
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: DJANGO_ADMIN_USERNAME, optional: true } }
+            - name: DJANGO_ADMIN_EMAIL
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: DJANGO_ADMIN_EMAIL, optional: true } }
+            - name: DJANGO_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: DJANGO_ADMIN_PASSWORD, optional: true } }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket: { port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }

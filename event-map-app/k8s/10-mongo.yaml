@@ -1,0 +1,79 @@
+# MongoDB: StatefulSet с постоянным томом (PersistentVolumeClaim).
+# Данные переживают перезапуск и пересоздание пода. Учётные записи сервисов
+# создаёт скрипт init-users.js (ConfigMap mongo-init) при первом запуске.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: event-map
+  labels: { app: mongo }
+spec:
+  clusterIP: None            # headless: стабильное DNS-имя mongo-0.mongo
+  selector: { app: mongo }
+  ports:
+    - name: mongo
+      port: 27017
+      targetPort: 27017
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+  namespace: event-map
+  labels: { app: mongo, app.kubernetes.io/part-of: event-map }
+spec:
+  serviceName: mongo
+  replicas: 1
+  selector:
+    matchLabels: { app: mongo }
+  template:
+    metadata:
+      labels: { app: mongo }
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:7.0
+          ports:
+            - containerPort: 27017
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: MONGO_ROOT_USER } }
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: MONGO_ROOT_PASSWORD } }
+            - name: USERS_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: USERS_DB_PASSWORD } }
+            - name: EVENTS_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: EVENTS_DB_PASSWORD } }
+            - name: ATTENDANCE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: event-map-secrets, key: ATTENDANCE_DB_PASSWORD } }
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 27017 }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+      volumes:
+        - name: init
+          configMap:
+            name: mongo-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

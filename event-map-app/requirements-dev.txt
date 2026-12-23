@@ -3,3 +3,5 @@
 #   python -m pip install -r requirements-dev.txt
 pytest==9.2.0
 coverage==7.17.1
+# MongoDB в памяти процесса для тестов (MONGO_URL=mongomock://)
+mongomock==4.3.0

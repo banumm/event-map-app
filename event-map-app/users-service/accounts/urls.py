@@ -10,5 +10,5 @@ urlpatterns = [
     path("auth/login", views.login_view, name="login"),
     path("auth/me", views.me, name="me"),
     path("users", views.list_users, name="list_users"),
-    path("users/<int:user_id>", views.get_user, name="get_user"),
+    path("users/<str:user_id>", views.get_user, name="get_user"),
 ]

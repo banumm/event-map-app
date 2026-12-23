@@ -141,3 +141,69 @@ def test_unknown_route_returns_unified_error(client):
     response = client.get("/unknown-route")
     assert response.status_code == 404
     assert response.get_json()["error"]["code"] == "NotFound"
+
+
+# ---------------------------------------------------------------------------
+# Хранение в MongoDB
+# ---------------------------------------------------------------------------
+
+def test_repeat_mark_updates_status_without_duplicate(client):
+    first = client.post("/attendance", json=payload(), headers=auth("user", USER_ID))
+    assert first.status_code == 201
+    second = client.post(
+        "/attendance", json=payload(status="interested"), headers=auth("user", USER_ID)
+    )
+    assert second.status_code == 200
+    assert second.get_json()["id"] == first.get_json()["id"]
+
+    data = client.get(f"/attendance/event/{EVENT_ID}").get_json()
+    assert len(data["records"]) == 1
+    assert data["going_count"] == 0
+    assert data["interested_count"] == 1
+
+
+def test_cancelled_is_not_counted(client):
+    client.post("/attendance", json=payload(), headers=auth("user", USER_ID))
+    client.post("/attendance", json=payload(status="cancelled"), headers=auth("user", USER_ID))
+    data = client.get(f"/attendance/event/{EVENT_ID}").get_json()
+    assert data["going_count"] == 0
+    assert data["records"][0]["status"] == "cancelled"
+
+
+def test_database_down_returns_503(client, monkeypatch):
+    import store
+    from pymongo.errors import ServerSelectionTimeoutError
+
+    def down(*args, **kwargs):
+        raise ServerSelectionTimeoutError("no servers (test)")
+
+    monkeypatch.setattr(store, "upsert", down)
+    response = client.post("/attendance", json=payload(), headers=auth("user", USER_ID))
+    assert response.status_code == 503
+    assert response.get_json()["error"]["code"] == "ServiceUnavailable"
+    assert "no servers" not in response.get_data(as_text=True)
+
+
+def test_health_reports_database(client, monkeypatch):
+    import store
+
+    body = client.get("/health").get_json()
+    assert body["checks"]["database"]["status"] == "ok"
+
+    monkeypatch.setattr(store, "ping", lambda: (False, "connection refused"))
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert response.get_json()["checks"]["database"]["status"] == "error"
+
+
+def test_ready_ignores_events_service(client, monkeypatch):
+    import events_client
+    import store
+
+    monkeypatch.setattr(events_client, "is_enabled", lambda: True)
+    monkeypatch.setattr(events_client, "check_health", lambda: (False, "down"))
+    assert client.get("/health").status_code == 503
+    assert client.get("/ready").status_code == 200
+
+    monkeypatch.setattr(store, "ping", lambda: (False, "connection refused"))
+    assert client.get("/ready").status_code == 503

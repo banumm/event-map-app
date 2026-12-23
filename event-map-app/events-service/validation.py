@@ -67,7 +67,9 @@ def validate_event(data, partial=False):
             continue
         value = data[field]
         if value is None:
-            details.append({"field": field, "message": "поле не может быть null"})
+            # Для POST/PUT отсутствие уже отмечено выше — не дублируем ошибку.
+            if partial or field not in REQUIRED_FIELDS:
+                details.append({"field": field, "message": "поле не может быть null"})
             continue
         if field == "title":
             _check_string("title", value, 2, 100, details)

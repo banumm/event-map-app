@@ -1,19 +1,37 @@
 import json
 
 import jwt
+import mongomock
+from django.contrib.auth.hashers import make_password
 from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, override_settings
 
+from . import store
 from .middleware import UnifiedErrorMiddleware
 from .ratelimit import reset_limiter
 
-User = get_user_model()
 
+class MongoTestCase(SimpleTestCase):
+    """Каждый тест получает пустую MongoDB в памяти (mongomock) с индексами."""
 
-class AuthApiTests(TestCase):
     def setUp(self):
+        super().setUp()
+        store._client = mongomock.MongoClient()
+        store.ensure_schema()
         reset_limiter()
+
+    def tearDown(self):
+        store._client = None
+        super().tearDown()
+
+
+def get_user(username):
+    return store.find_by_login(username)
+
+
+class AuthApiTests(MongoTestCase):
+    def setUp(self):
+        super().setUp()
     def post(self, path, payload):
         return self.client.post(
             path,
@@ -37,7 +55,7 @@ class AuthApiTests(TestCase):
         return self.post("/auth/login", payload)
 
     def token_for(self, user):
-        response = self.login(username=user.username)
+        response = self.login(username=user["username"])
         self.assertEqual(response.status_code, 200)
         return response.json()["access_token"]
 
@@ -46,9 +64,10 @@ class AuthApiTests(TestCase):
         self.assertEqual(response.status_code, 201)
         data = response.json()
         self.assertEqual(data["role"], "user")
-        user = User.objects.get(username="alice")
-        self.assertTrue(user.password.startswith("argon2$"))
-        self.assertNotEqual(user.password, "StrongPass123")
+        user = get_user("alice")
+        self.assertTrue(user["password_hash"].startswith("argon2$"))
+        self.assertNotEqual(user["password_hash"], "StrongPass123")
+        self.assertNotIn("password", user)
 
     def test_register_rejects_duplicate_username_and_email(self):
         self.register()
@@ -84,7 +103,7 @@ class AuthApiTests(TestCase):
                 issuer=settings.JWT_ISSUER,
             )
             self.assertEqual(claims["role"], "user")
-            self.assertEqual(claims["sub"], str(User.objects.get(username="alice").id))
+            self.assertEqual(claims["sub"], get_user("alice")["_id"])
 
     def test_login_wrong_password_returns_401(self):
         self.register()
@@ -98,7 +117,7 @@ class AuthApiTests(TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["error"]["code"], "Unauthorized")
 
-        user = User.objects.get(username="alice")
+        user = get_user("alice")
         response = self.client.get(
             "/auth/me",
             HTTP_AUTHORIZATION=f"Bearer {self.token_for(user)}",
@@ -108,7 +127,7 @@ class AuthApiTests(TestCase):
 
     def test_admin_route_distinguishes_403_and_200(self):
         self.register()
-        normal = User.objects.get(username="alice")
+        normal = get_user("alice")
         response = self.client.get(
             "/users",
             HTTP_AUTHORIZATION=f"Bearer {self.token_for(normal)}",
@@ -116,12 +135,8 @@ class AuthApiTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["error"]["code"], "Forbidden")
 
-        admin = User.objects.create_user(
-            username="admin",
-            email="admin@example.com",
-            password="StrongPass123",
-            role="admin",
-        )
+        admin = store.create("admin", "admin@example.com",
+                             make_password("StrongPass123"), role="admin")
         response = self.client.get(
             "/users",
             HTTP_AUTHORIZATION=f"Bearer {self.token_for(admin)}",
@@ -196,7 +211,7 @@ class AuthApiTests(TestCase):
         self.assertNotIn("boom", response.content.decode())
 
 
-class HealthAndMetricsTests(TestCase):
+class HealthAndMetricsTests(MongoTestCase):
     """ПР7: /health отражает состояние БД, /metrics и X-Request-ID."""
 
     def test_health_ok_when_database_available(self):
@@ -205,14 +220,12 @@ class HealthAndMetricsTests(TestCase):
         body = response.json()
         self.assertEqual(body["status"], "ok")
         self.assertEqual(body["checks"]["database"]["status"], "ok")
+        self.assertEqual(body["checks"]["database"]["backend"], "mongodb")
 
     def test_health_503_when_database_unavailable(self):
         from unittest import mock
 
-        from django.db import OperationalError
-
-        with mock.patch("accounts.views.connection") as fake_connection:
-            fake_connection.cursor.side_effect = OperationalError("connection refused")
+        with mock.patch("accounts.views.store.ping", return_value=(False, "connection refused")):
             response = self.client.get("/health")
         self.assertEqual(response.status_code, 503)
         body = response.json()
@@ -224,3 +237,46 @@ class HealthAndMetricsTests(TestCase):
         self.assertEqual(response["X-Request-ID"], "demo-42")
         metrics = self.client.get("/metrics").content.decode()
         self.assertIn('http_requests_total{method="GET",path="/health",status="200"}', metrics)
+
+
+class MongoStorageTests(MongoTestCase):
+    """Хранение в MongoDB: уникальность без учёта регистра и 503 при сбое БД."""
+
+    def test_username_unique_case_insensitive(self):
+        store.create("Alice", "a@example.com", make_password("StrongPass123"))
+        self.assertTrue(store.username_taken("alice"))
+        with self.assertRaises(store.DuplicateKeyError):
+            store.create("ALICE", "b@example.com", make_password("StrongPass123"))
+
+    def test_login_case_insensitive_by_email(self):
+        self.client.post("/auth/register", data=json.dumps({
+            "username": "bob", "email": "Bob@Example.com", "password": "StrongPass123",
+        }), content_type="application/json")
+        response = self.client.post("/auth/login", data=json.dumps({
+            "username": "BOB@example.COM", "password": "StrongPass123",
+        }), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+
+    def test_database_error_returns_503(self):
+        from unittest import mock
+
+        from pymongo.errors import ServerSelectionTimeoutError
+
+        with mock.patch("accounts.views.store.list_all",
+                        side_effect=ServerSelectionTimeoutError("no servers")):
+            admin = store.create("root", "root@example.com",
+                                 make_password("StrongPass123"), role="admin")
+            token = self.client.post("/auth/login", data=json.dumps({
+                "username": admin["username"], "password": "StrongPass123",
+            }), content_type="application/json").json()["access_token"]
+            response = self.client.get("/users", HTTP_AUTHORIZATION=f"Bearer {token}")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["error"]["code"], "ServiceUnavailable")
+        self.assertNotIn("no servers", response.content.decode())
+
+    def test_get_user_by_uuid_and_404(self):
+        user = store.create("carol", "c@example.com", make_password("StrongPass123"))
+        response = self.client.get(f"/users/{user['_id']}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["username"], "carol")
+        self.assertEqual(self.client.get("/users/unknown-id").status_code, 404)
