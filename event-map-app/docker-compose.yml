@@ -1,7 +1,7 @@
 # Event Map — вся система одной командой (docker compose):
 #   cp .env.example .env   # и заполнить значения
 #   docker compose up -d --build
-#   открыть http://localhost:8080  — веб-интерфейс
+#   открыть http://localhost:8090  — веб-интерфейс (порт: FRONTEND_PORT в .env)
 #
 # Развёртывание в Kubernetes — см. k8s/ и scripts/k8s_deploy.sh.
 #
@@ -116,7 +116,7 @@ services:
     <<: *app-common
     build: ./frontend
     image: event-map/frontend:6.0.0
-    ports: ["8080:8080"]
+    ports: ["${FRONTEND_PORT:-8090}:8080"]
     depends_on:
       users-service: { condition: service_healthy }
       events-service: { condition: service_healthy }

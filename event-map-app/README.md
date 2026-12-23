@@ -47,7 +47,7 @@ bash scripts/seed_demo.sh
 bash scripts/smoke_test.sh        # с --db-down — ещё и отказ базы данных
 ```
 
-Интерфейс: **http://localhost:8080**. API напрямую (для Postman / curl):
+Интерфейс: **http://localhost:8090** (порт меняется переменной `FRONTEND_PORT` в `.env`). API напрямую (для Postman / curl):
 
 | Сервис | URL |
 |---|---|
@@ -62,7 +62,7 @@ bash scripts/smoke_test.sh        # с --db-down — ещё и отказ баз
 
 ```mermaid
 flowchart LR
-  B[Браузер] -->|HTTP :30080 / :8080| F[frontend<br/>nginx + веб-интерфейс]
+  B[Браузер] -->|HTTP :30080 / :8090| F[frontend<br/>nginx + веб-интерфейс]
   F -->|/api/users| U[users-service<br/>Django]
   F -->|/api/events| E[events-service<br/>Flask ×2 реплики]
   F -->|/api/attendance| A[attendance-service<br/>Flask]

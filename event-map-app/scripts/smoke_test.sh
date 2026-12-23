@@ -21,7 +21,7 @@ if [ "${1:-}" = "--k8s" ]; then
   USERS_URL=$BASE/api/users EVENTS_URL=$BASE/api/events ATTENDANCE_URL=$BASE/api/attendance FRONTEND_URL=$BASE
   CACHE_CHECKS=0
 fi
-FRONT=${FRONTEND_URL:-http://localhost:8080}
+FRONT=${FRONTEND_URL:-http://localhost:${FRONTEND_PORT:-8090}}
 USERS=${USERS_URL:-http://localhost:8000}
 EVENTS=${EVENTS_URL:-http://localhost:5001}
 ATTEND=${ATTENDANCE_URL:-http://localhost:5002}
