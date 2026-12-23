@@ -82,7 +82,7 @@ echo "    демо-данные: $SEEDED событий, учётки demo_organ
 
 # ------------------------------------------------------------------ 3
 http GET "$EVENTS/health"
-DB=$(tr -d '\n ' < /tmp/demo_body | sed -n 's/.*"database":{"status":"\([a-z]*\)".*/\1/p')
+DB=$(tr -d '\n ' < /tmp/demo_body | sed -n 's/.*"database":{[^}]*"status":"\([a-z]*\)".*/\1/p')
 row 3 "Запрос GET /health" "Код 200, база данных доступна" "$CODE, checks.database.status = $DB" "$([ "$CODE" = 200 ] && [ "$DB" = ok ] && echo 1 || echo 0)"
 
 # ------------------------------------------------------------------ 4
@@ -186,8 +186,8 @@ row 13 "Запуск тестов и статус конвейера CI" "Тес
 
 # ------------------------------------------------------------------ доп. проверки (ПР3, ПР4)
 # Вставка в обход API прямо в MongoDB: широта 999 вне диапазона [-90, 90].
-CK=$(mongo_js events_db 'try { db.events.insertOne({_id:"x",title:"Check",description:"x",location:{type:"Point",coordinates:[0.0,999.0]},starts_at:new Date(),category:{id:"c",name:"concert"},organizer_id:"o",created_at:new Date(),updated_at:new Date()}); print("ВСТАВЛЕНО") } catch (e) { print(e.codeName + ": " + e.errmsg) }' | tail -1)
-row 14 "Модель данных: валидатор \$jsonSchema (lat = 999)" "Вставка в обход API отклонена самой MongoDB" "$CK" "$(echo "$CK" | grep -q 'DocumentValidationFailure' && echo 1 || echo 0)"
+CK=$(mongo_js events_db 'try { db.events.insertOne({_id:"x",title:"Check",description:"x",location:{type:"Point",coordinates:[0.0,999.0]},starts_at:new Date(),category:{id:"c",name:"concert"},organizer_id:"o",created_at:new Date(),updated_at:new Date()}); print("ВСТАВЛЕНО") } catch (e) { print("код " + e.code + ": " + e.errmsg) }' | tail -1)
+row 14 "Модель данных: валидатор \$jsonSchema (lat = 999)" "Вставка в обход API отклонена самой MongoDB" "$CK" "$(echo "$CK" | grep -q 'Document failed validation' && echo 1 || echo 0)"
 EVID=$(curl -s "$EVENTS/events?limit=1" | tr -d '\n' | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p')
 http POST "http://localhost:5002/attendance" "{\"event_id\":\"$EVID\",\"status\":\"going\"}" "$USR"; A1=$CODE
 http POST "http://localhost:5002/attendance" "{\"event_id\":\"$EVID\",\"status\":\"interested\"}" "$USR"; A2=$CODE

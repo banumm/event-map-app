@@ -167,7 +167,7 @@ jobs:
         uses: helm/kind-action@v1
         with:
           cluster_name: event-map
-          config: event-map-app/k8s/kind-config.yaml
+          config: event-map-app/k8s/kind/kind-config.yaml
       - name: Deploy (images → kind, Secret из .env, манифесты k8s/)
         run: KIND_CLUSTER=event-map bash scripts/k8s_deploy.sh
       - name: Seed demo data
@@ -187,9 +187,9 @@ jobs:
             echo "## kubectl get all -n event-map"
             echo '```'; kubectl -n event-map get deploy,statefulset,svc,pods -o wide; echo '```'
             echo "## scripts/smoke_test.sh --k8s"
-            echo '```'; cat k8s-smoke.txt 2>/dev/null; echo '```'
+            echo '```'; cat k8s-smoke.txt 2>/dev/null || true; echo '```'
             echo "## scripts/k8s_demo.sh all"
-            echo '```'; cat k8s-demo.txt 2>/dev/null; echo '```'
+            echo '```'; cat k8s-demo.txt 2>/dev/null || true; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Pod logs on failure
         if: failure()
