@@ -26,7 +26,10 @@ bash scripts/k8s_deploy.sh        # собрать образы и развер�
 bash scripts/seed_demo.sh --k8s   # демо-данные: учётки с ролями и 20 мероприятий
 ```
 
-Интерфейс: **http://localhost:30080**. Проверка:
+Интерфейс: **http://localhost:30080**. Если Kubernetes в Docker Desktop работает в режиме
+kind (узел `desktop-control-plane`), NodePort на компьютер не пробрасывается — откройте
+интерфейс через `kubectl -n event-map port-forward svc/frontend 30080:8080`
+(на Windows — `scripts\windows\open-ui.bat`, окно port-forward не закрывать). Проверка:
 
 ```bash
 kubectl -n event-map get pods

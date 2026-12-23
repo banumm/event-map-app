@@ -61,5 +61,11 @@ for d in users-service events-service attendance-service frontend; do
 done
 kubectl -n "$NS" get pods -o wide
 echo
+if ! curl -s -o /dev/null --max-time 3 http://localhost:30080/healthz; then
+  # Docker Desktop с кластером на основе kind не пробрасывает NodePort на хост.
+  echo "NodePort 30080 недоступен с хоста — откройте интерфейс через port-forward:"
+  echo "  kubectl -n $NS port-forward svc/frontend 30080:8080"
+  echo "  (на Windows: scripts\\windows\\open-ui.bat)"
+fi
 echo "Готово. Интерфейс: http://localhost:30080"
 echo "Демо-данные:      bash scripts/seed_demo.sh --k8s"
