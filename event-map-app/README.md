@@ -23,7 +23,7 @@ Kubernetes), Git Bash на Windows.
 ```bash
 cp .env.example .env              # заполнить пароли и секреты (латиница и цифры)
 bash scripts/k8s_deploy.sh        # собрать образы и развернуть в namespace event-map
-bash scripts/seed_demo.sh --k8s   # демо-данные: учётки с ролями и 20 мероприятий
+bash scripts/seed_demo.sh --k8s   # демо-данные: учётки с ролями и 36 мероприятий
 ```
 
 Интерфейс: **http://localhost:30080**. Если Kubernetes в Docker Desktop работает в режиме

@@ -4,8 +4,8 @@
 #   bash scripts/seed_demo.sh          # docker compose (порты 8000 / 5001)
 #   bash scripts/seed_demo.sh --k8s    # Kubernetes: через интерфейс http://localhost:30080
 #
-# Создаёт через API учётные записи с разными ролями и 20 вымышленных
-# мероприятий из scripts/demo_events.jsonl (5 категорий, декабрь–январь).
+# Создаёт через API учётные записи с разными ролями и 36 вымышленных
+# мероприятий из scripts/demo_events.jsonl (5 категорий, декабрь–февраль).
 # Пароль демо-учёток берётся из DEMO_PASSWORD (.env), в репозитории его нет.
 # Повторный запуск безопасен: существующие учётки и события не дублируются.
 # Администратор создаётся entrypoint'ом users-service из DJANGO_ADMIN_* (.env).
@@ -52,15 +52,20 @@ TOKEN=$(printf '{"username":"demo_organizer","password":"%s"}' "$PASS" |
 
 echo "== Мероприятия"
 TOTAL=$(curl -s "$EVENTS/events?limit=1" | num total)
+TOTAL=${TOTAL:-0}
 NEED=$(grep -c . "$DATA")
-if [ "${TOTAL:-0}" -ge "$NEED" ]; then
+if [ "$TOTAL" -ge "$NEED" ]; then
   echo "  в базе уже $TOTAL событий — пропуск"
 else
-  ok=0
+  # Файл только дополняется в конец: если в базе уже N событий из прошлых
+  # запусков, создаются строки начиная с N+1 — без дублей.
+  ok=0; n=0
   # Тело передаётся через stdin (--data-binary @-): кириллица не искажается
   # и в Git Bash на Windows.
   while IFS= read -r line; do
     [ -n "$line" ] || continue
+    n=$((n + 1))
+    [ "$n" -le "$TOTAL" ] && continue
     code=$(printf '%s' "$line" | curl -s -o /dev/null -w '%{http_code}' -X POST "$EVENTS/events" \
       -H 'Content-Type: application/json; charset=utf-8' -H "Authorization: Bearer $TOKEN" --data-binary @-)
     [ "$code" = 201 ] && ok=$((ok + 1)) || echo "  ОШИБКА: HTTP $code для $line" >&2
