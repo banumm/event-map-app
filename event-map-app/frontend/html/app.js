@@ -231,8 +231,11 @@ $("#authForm").addEventListener("submit", async (ev) => {
 /* ===================== Карта ===================== */
 
 const map = L.map("map", { zoomControl: true }).setView(ALMATY, 12);
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19, attribution: "&copy; участники OpenStreetMap",
+// Подложка CARTO Voyager (данные OpenStreetMap). Серверы tile.openstreetmap.org
+// блокируют приложения без заголовка Referer, CARTO предназначен для таких карт.
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+  maxZoom: 20, subdomains: "abcd",
+  attribution: "&copy; участники OpenStreetMap &copy; CARTO",
 }).addTo(map);
 
 function pinIcon(category, big = false) {

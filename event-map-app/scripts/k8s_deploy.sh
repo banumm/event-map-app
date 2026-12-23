@@ -54,6 +54,14 @@ if [ "$VERSION" != "6.0.0" ]; then
   done
 fi
 
+if [ "${SKIP_BUILD:-0}" != 1 ]; then
+  # Тег образа тот же, а содержимое могло измениться: перезапускаем поды
+  # поочерёдно (rolling restart, без простоя), чтобы они взяли новый образ.
+  for d in users-service events-service attendance-service frontend; do
+    kubectl -n "$NS" rollout restart "deployment/$d" >/dev/null
+  done
+fi
+
 echo "== Ожидание готовности"
 kubectl -n "$NS" rollout status statefulset/mongo --timeout=300s
 for d in users-service events-service attendance-service frontend; do
