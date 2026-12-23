@@ -1,0 +1,105 @@
+
+=== users-service ===
+Found 35 test(s).
+System check identified no issues (0 silenced).
+{"ts": "2026-12-23T15:08:41.242+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "a23de560e60a47f9891ee2588b2a16f4", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 79.8}
+{"ts": "2026-12-23T15:08:41.314+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "019ebd48f8104e7d91fb5160fe1c86a1", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 71.52}
+{"ts": "2026-12-23T15:08:41.316+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "d2ae3a3347c144179339198d973a2438", "event": "http.request", "method": "GET", "path": "/users", "status": 403, "duration_ms": 0.56}
+{"ts": "2026-12-23T15:08:41.461+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "672061fe132d4e4e836b35e63b8234e7", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 74.32}
+{"ts": "2026-12-23T15:08:41.463+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "9588e2aaa88840eab19b725252d86589", "event": "http.request", "method": "GET", "path": "/users", "status": 200, "duration_ms": 0.62}
+.{"ts": "2026-12-23T15:08:41.464+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "c2c09078527c436797a9cb605971c80e", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 400, "duration_ms": 0.23}
+.{"ts": "2026-12-23T15:08:41.464+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "9c5a82c2725d47e1a2e134f2ee207d16", "event": "http.request", "method": "GET", "path": "/auth/me", "status": 401, "duration_ms": 0.18}
+.{"ts": "2026-12-23T15:08:41.540+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "ed384655f4c540ab80e7aacf55ca1585", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 74.94}
+{"ts": "2026-12-23T15:08:41.615+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "415725472521487fa190fa5805b5503f", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 74.2}
+{"ts": "2026-12-23T15:08:41.693+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "b56addd8f6954018b5f73cf202737cb1", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 77.48}
+.{"ts": "2026-12-23T15:08:41.770+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "63326bcee3b2474fbb30d55edc722adb", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 74.53}
+{"ts": "2026-12-23T15:08:41.842+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "58be897e443c4c5d91b72b9b2c0f3ad1", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 70.7}
+{"ts": "2026-12-23T15:08:41.842+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "6da9857d40f446048b72ca2190ef83b0", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 429, "duration_ms": 0.23}
+.{"ts": "2026-12-23T15:08:41.916+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "3dd3eb77fbc5434e9d0f81e87ee0ebea", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 73.25}
+{"ts": "2026-12-23T15:08:41.984+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "7c46952427394b60beafd25241bf05ed", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 401, "duration_ms": 66.87}
+.{"ts": "2026-12-23T15:08:42.060+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "7bcf1b8fc19b485a9314463d534f00ee", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 75.25}
+{"ts": "2026-12-23T15:08:42.061+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "8fd1923b423f40b5ab95823f7bf22314", "event": "http.request", "method": "GET", "path": "/auth/me", "status": 401, "duration_ms": 0.22}
+{"ts": "2026-12-23T15:08:42.131+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "c70d0a899a4b437282730991dd231f32", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 69.65}
+{"ts": "2026-12-23T15:08:42.132+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "9991414f399f495483b5d8145e707843", "event": "http.request", "method": "GET", "path": "/auth/me", "status": 200, "duration_ms": 0.43}
+.{"ts": "2026-12-23T15:08:42.205+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "e7f741796f47453bbcc4d2a8b171cb7b", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 71.73}
+{"ts": "2026-12-23T15:08:42.281+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "5a805ae61ef74dda92b61e21ae0ee5fe", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 75.34}
+.{"ts": "2026-12-23T15:08:42.356+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "ab274123867d43529e95914747e0720e", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 74.32}
+.{"ts": "2026-12-23T15:08:42.430+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "5959f355380549d3982c3e400a9ab9cf", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 72.53}
+{"ts": "2026-12-23T15:08:42.431+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "b177d5a5de214ca2bf800317205552f7", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 409, "duration_ms": 0.41}
+{"ts": "2026-12-23T15:08:42.432+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "852f9f5667444939981722d6a8aafa64", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 429, "duration_ms": 0.14}
+.{"ts": "2026-12-23T15:08:42.505+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "ab7c0b128e7b4160ad8084c32a458318", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 72.87}
+{"ts": "2026-12-23T15:08:42.506+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "167c1165928f43508c665825d4203a52", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 409, "duration_ms": 0.4}
+{"ts": "2026-12-23T15:08:42.507+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "d6182af002574c428a1d1c49c861787d", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 409, "duration_ms": 0.24}
+.{"ts": "2026-12-23T15:08:42.508+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "750c7c830d3c4d84beb53986a21f39c6", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 400, "duration_ms": 0.19}
+.{"ts": "2026-12-23T15:08:42.508+00:00", "level": "ERROR", "service": "users-service", "logger": "users-service", "msg": "Необработанная ошибка users-service", "exc": "Traceback (most recent call last):\n  File \"/home/runner/work/event-map-app/event-map-app/event-map-app/users-service/accounts/middleware.py\", line 67, in __call__\n    response = self.get_response(request)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/event-map-app/event-map-app/event-map-app/users-service/accounts/tests.py\", line 204, in broken_view\n    raise RuntimeError(\"boom\")\nRuntimeError: boom"}
+.{"ts": "2026-12-23T15:08:42.510+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "6dec276f082e4b60bbcf17045eec7b3f", "event": "http.request", "method": "GET", "path": "/does-not-exist", "status": 404, "duration_ms": 0.2}
+.{"ts": "2026-12-23T15:08:42.513+00:00", "level": "WARNING", "service": "users-service", "logger": "users-service", "msg": "health check failed", "request_id": "997928b0f6ce46239fa7e742efb79a35", "event": "health.fail", "dependency": "database"}
+{"ts": "2026-12-23T15:08:42.513+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "997928b0f6ce46239fa7e742efb79a35", "event": "http.request", "method": "GET", "path": "/health", "status": 503, "duration_ms": 0.31}
+{"ts": "2026-12-23T15:08:42.513+00:00", "level": "ERROR", "service": "users-service", "logger": "django.request", "msg": "Service Unavailable: /health", "status_code": 503}
+.{"ts": "2026-12-23T15:08:42.560+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "a6ba9077454740a2a32468e19432209d", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 0.19}
+.{"ts": "2026-12-23T15:08:42.561+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "demo-42", "event": "http.request", "method": "GET", "path": "/health", "status": 200, "duration_ms": 0.13}
+.{"ts": "2026-12-23T15:08:42.701+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "60a061fc582547dca3adfabf81d8b3b6", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 67.81}
+{"ts": "2026-12-23T15:08:42.702+00:00", "level": "ERROR", "service": "users-service", "logger": "users-service", "msg": "database unavailable", "request_id": "d6b164c48d5647b1afba1f7d31852cf0", "event": "db.unavailable", "error": "no servers"}
+{"ts": "2026-12-23T15:08:42.702+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "d6b164c48d5647b1afba1f7d31852cf0", "event": "http.request", "method": "GET", "path": "/users", "status": 503, "duration_ms": 0.67}
+{"ts": "2026-12-23T15:08:42.702+00:00", "level": "ERROR", "service": "users-service", "logger": "django.request", "msg": "Service Unavailable: /users", "status_code": 503}
+.{"ts": "2026-12-23T15:08:42.780+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "06ba1974ea6b45bf8b9b1c956cb239ee", "event": "http.request", "method": "GET", "path": "/users/0955f1d5-4e18-42b8-ab05-c9278d020c10", "status": 200, "duration_ms": 0.36}
+{"ts": "2026-12-23T15:08:42.781+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "cc32c651c72644dabd2b177773142287", "event": "http.request", "method": "GET", "path": "/users/unknown-id", "status": 404, "duration_ms": 0.25}
+.{"ts": "2026-12-23T15:08:42.852+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "341f2f95793442a18a6ac957ca151d90", "event": "http.request", "method": "POST", "path": "/auth/register", "status": 201, "duration_ms": 70.09}
+{"ts": "2026-12-23T15:08:42.922+00:00", "level": "INFO", "service": "users-service", "logger": "users-service.access", "msg": "request", "request_id": "467e266443f345aea4c697f457560dd1", "event": "http.request", "method": "POST", "path": "/auth/login", "status": 200, "duration_ms": 69.42}
+................
+----------------------------------------------------------------------
+Ran 35 tests in 1.905s
+
+OK
+Name                        Stmts   Miss  Cover   Missing
+---------------------------------------------------------
+accounts/__init__.py            0      0   100%
+accounts/apps.py                4      0   100%
+accounts/auth.py               54      4    93%   69, 75, 78, 95
+accounts/errors.py             28      3    89%   68, 72, 80
+accounts/middleware.py         54     13    76%   38, 40, 42, 49, 56-57, 69, 74, 76, 78, 85, 91, 97
+accounts/observability.py      68      0   100%
+accounts/ratelimit.py          55      3    95%   54-55, 84
+accounts/store.py              63     13    79%   59-67, 85-86, 99-103, 116
+accounts/urls.py                4      0   100%
+accounts/views.py             129      7    95%   53, 77, 86, 95, 166-167, 186
+---------------------------------------------------------
+TOTAL                         459     43    91%
+
+=== events-service ===
+......................................................                   [100%]
+54 passed in 0.25s
+Name                       Stmts   Miss  Cover   Missing
+--------------------------------------------------------
+api.py                        42      0   100%
+app.py                        44      6    86%   51-53, 58, 107-108
+auth.py                       49      2    96%   57, 71
+cache.py                      82      4    95%   66, 108, 118-119
+database.py                   76     11    86%   94, 124-127, 148-149, 160, 162, 188-189
+errors.py                     38      3    92%   65, 72-73
+observability.py              86      3    97%   50, 85-86
+repository/__init__.py         0      0   100%
+repository/categories.py      26      4    85%   24-25, 40-41
+repository/events.py          40      5    88%   28-32
+services.py                  224     20    91%   132-133, 242-246, 265, 292, 297, 300, 314, 325, 338-339, 341, 343, 345, 350, 354
+validation.py                108      8    93%   52, 54, 71-73, 166-167, 186
+--------------------------------------------------------
+TOTAL                        815     66    92%
+
+=== attendance-service ===
+.............................                                            [100%]
+29 passed in 0.13s
+Name               Stmts   Miss  Cover   Missing
+------------------------------------------------
+app.py                99      6    94%   38-39, 46, 56, 214-215
+auth.py               37      1    97%   57
+errors.py             39      4    90%   57-58, 71-72
+events_client.py      57     12    79%   46-54, 86, 97, 102
+observability.py      86      6    93%   50, 80-82, 85-86
+store.py              62      7    89%   55, 75-76, 88-91
+validation.py         15      0   100%
+------------------------------------------------
+TOTAL                395     36    91%
+
+=== Итог ===
+Все тесты прошли. Отчёты coverage: .coverage-data/
