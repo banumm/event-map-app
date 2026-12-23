@@ -59,7 +59,13 @@ spec:
             - name: DJANGO_ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: event-map-secrets, key: DJANGO_ADMIN_PASSWORD, optional: true } }
           readinessProbe:
-            httpGet: { path: /health, port: http }
+            # Django проверяет заголовок Host (ALLOWED_HOSTS); kubelet по умолчанию
+            # подставляет IP пода, поэтому задаём разрешённое имя явно.
+            httpGet:
+              path: /health
+              port: http
+              httpHeaders:
+                - { name: Host, value: localhost }
             initialDelaySeconds: 5
             periodSeconds: 5
             failureThreshold: 3
