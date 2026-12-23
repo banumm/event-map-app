@@ -28,9 +28,12 @@ num()   { tr -d '\n' | sed -n "s/.*\"$1\": *\\([0-9][0-9]*\\).*/\\1/p"; }
 
 register() {  # login email role
   local code
-  code=$(printf '{"username":"%s","email":"%s","password":"%s","role":"%s"}' "$1" "$2" "$PASS" "$3" |
-    curl -s -o /dev/null -w '%{http_code}' -X POST "$USERS/auth/register" \
-      -H 'Content-Type: application/json' --data-binary @-)
+  for _ in 1 2 3 4 5 6; do  # сервис мог только что стартовать: повтор при 5xx
+    code=$(printf '{"username":"%s","email":"%s","password":"%s","role":"%s"}' "$1" "$2" "$PASS" "$3" |
+      curl -s -o /dev/null -w '%{http_code}' -X POST "$USERS/auth/register" \
+        -H 'Content-Type: application/json' --data-binary @-)
+    case "$code" in 5*|000) sleep 3 ;; *) break ;; esac
+  done
   case "$code" in
     201) echo "  учётка $1 ($3) создана" ;;
     409) echo "  учётка $1 ($3) уже существует" ;;

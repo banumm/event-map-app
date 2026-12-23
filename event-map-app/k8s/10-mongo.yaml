@@ -58,9 +58,11 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
             timeoutSeconds: 5
+          # Первый запуск (инициализация тома и учётных записей) может идти
+          # дольше минуты на слабом ноутбуке: не перезапускать под раньше времени.
           livenessProbe:
             tcpSocket: { port: 27017 }
-            initialDelaySeconds: 20
+            initialDelaySeconds: 90
             periodSeconds: 10
           resources:
             requests: { cpu: 100m, memory: 256Mi }

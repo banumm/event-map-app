@@ -61,7 +61,17 @@ for d in users-service events-service attendance-service frontend; do
 done
 kubectl -n "$NS" get pods -o wide
 echo
-if ! curl -s -o /dev/null --max-time 3 http://localhost:30080/healthz; then
+if curl -s -o /dev/null --max-time 3 http://localhost:30080/healthz; then
+  # Поды готовы, но первые запросы через прокси могут прийти раньше, чем
+  # обновится DNS/балансировка, — ждём, пока все три API ответят 200.
+  for svc in users events attendance; do
+    for _ in $(seq 1 30); do
+      [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:30080/api/$svc/health")" = 200 ] && break
+      sleep 2
+    done
+    echo "  /api/$svc/health → $(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:30080/api/$svc/health")"
+  done
+else
   # Docker Desktop с кластером на основе kind не пробрасывает NodePort на хост.
   echo "NodePort 30080 недоступен с хоста — откройте интерфейс через port-forward:"
   echo "  kubectl -n $NS port-forward svc/frontend 30080:8080"

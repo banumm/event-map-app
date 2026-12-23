@@ -14,6 +14,7 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+STEP_FAILED=0
 
 NS=event-map
 BASE=${BASE_URL:-http://localhost:30080}
@@ -27,8 +28,8 @@ probe_start() {  # непрерывные запросы к events-service и at
   : > "$LOG"
   (
     while true; do
-      e=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$BASE/api/events/events?limit=1" || echo 000)
-      a=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$BASE/api/attendance/ready" || echo 000)
+      e=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$BASE/api/events/events?limit=1" || true)
+      a=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$BASE/api/attendance/ready" || true)
       echo "$e $a" >> "$LOG"
       sleep 0.3
     done
@@ -44,7 +45,10 @@ probe_stop() {
   ev_fail=$(awk '$1 != 200' "$LOG" | wc -l | tr -d ' ')
   at_fail=$(awk '$2 != 200' "$LOG" | wc -l | tr -d ' ')
   echo "  запросов во время шага: $total; ошибок events-service: $ev_fail; ошибок attendance-service: $at_fail"
-  [ "$ev_fail" = 0 ] && [ "$at_fail" = 0 ]
+  if [ "$ev_fail" != 0 ] || [ "$at_fail" != 0 ]; then
+    echo "  коды неуспешных ответов (events attendance):"; awk '$1 != 200 || $2 != 200' "$LOG" | sort | uniq -c
+    STEP_FAILED=1
+  fi
 }
 
 versions() {  # какие версии отвечают через балансировщик сервиса
@@ -64,6 +68,9 @@ scale() {
   for _ in 1 2 3 4 5 6 7 8 9; do curl -s "$BASE/api/attendance/ready" | sed -n 's/.*"instance": *"\([^"]*\)".*/\1/p'; done | sort | uniq -c
   kubectl -n "$NS" scale deployment/attendance-service --replicas=1
   kubectl -n "$NS" rollout status deployment/attendance-service --timeout=180s
+  for _ in $(seq 1 30); do  # ждём, пока лишние поды завершатся (preStop 5 с)
+    [ "$(pods attendance-service | grep -c .)" = 1 ] && break; sleep 1
+  done
   echo "-- events-service после (те же поды, без перезапусков):"; pods events-service
   probe_stop
 }
@@ -101,3 +108,4 @@ case "${1:-all}" in
   all) scale; echo; update ;;
   *) echo "использование: $0 scale|update|rollback|all" >&2; exit 2 ;;
 esac
+[ "$STEP_FAILED" = 0 ]

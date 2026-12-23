@@ -30,10 +30,16 @@ spec:
     metadata:
       labels: { app: attendance-service }
     spec:
+      terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
       containers:
         - name: attendance-service
+          # Перед остановкой пода ждём, пока Kubernetes уберёт его из балансировки
+          # (Service endpoints): запросы «в полёте» не обрываются при обновлении.
+          lifecycle:
+            preStop:
+              exec: { command: ["sleep", "5"] }
           image: event-map/attendance-service:6.0.0
           imagePullPolicy: IfNotPresent
           ports:

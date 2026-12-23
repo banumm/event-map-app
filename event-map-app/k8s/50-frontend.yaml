@@ -32,8 +32,14 @@ spec:
     metadata:
       labels: { app: frontend }
     spec:
+      terminationGracePeriodSeconds: 30
       containers:
         - name: frontend
+          # Перед остановкой пода ждём, пока Kubernetes уберёт его из балансировки
+          # (Service endpoints): запросы «в полёте» не обрываются при обновлении.
+          lifecycle:
+            preStop:
+              exec: { command: ["sleep", "5"] }
           image: event-map/frontend:6.0.0
           imagePullPolicy: IfNotPresent
           ports:
