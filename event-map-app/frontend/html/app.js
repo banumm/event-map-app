@@ -231,11 +231,11 @@ $("#authForm").addEventListener("submit", async (ev) => {
 /* ===================== Карта ===================== */
 
 const map = L.map("map", { zoomControl: true }).setView(ALMATY, 12);
-// Подложка CARTO Voyager (данные OpenStreetMap). Серверы tile.openstreetmap.org
-// блокируют приложения без заголовка Referer, CARTO предназначен для таких карт.
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-  maxZoom: 20, subdomains: "abcd",
-  attribution: "&copy; участники OpenStreetMap &copy; CARTO",
+// Подложка Esri World Street Map: работает без ключа API и с адреса localhost.
+// (tile.openstreetmap.org блокирует такие приложения, CARTO требует ключ.)
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 19,
+  attribution: "Подложка &copy; Esri, HERE, Garmin, &copy; участники OpenStreetMap",
 }).addTo(map);
 
 function pinIcon(category, big = false) {
