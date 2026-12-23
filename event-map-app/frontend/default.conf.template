@@ -26,6 +26,16 @@ server {
     add_header Referrer-Policy strict-origin-when-cross-origin always;
 
     client_max_body_size 64k;
+    charset utf-8;
+    charset_types text/css application/javascript;
+
+    # Страница и скрипты всегда сверяются с сервером: после обновления
+    # браузер не показывает старую версию интерфейса.
+    location ~* \.(html|js|css)$ {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+    }
 
     proxy_http_version 1.1;
     proxy_set_header Host $proxy_host;
@@ -73,6 +83,8 @@ server {
     }
 
     location / {
+        add_header Cache-Control "no-cache" always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
         try_files $uri /index.html;
     }
 }

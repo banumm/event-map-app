@@ -27,12 +27,19 @@ if [ "${SKIP_BUILD:-0}" != 1 ]; then
   echo "== Сборка образов (версия $VERSION)"
   for s in $SERVICES; do
     docker build -q --build-arg APP_VERSION="$VERSION" -t "event-map/$s:$VERSION" "./$s" >/dev/null
-    echo "  event-map/$s:$VERSION"
+    # Уникальный тег по содержимому образа: кластер (в т.ч. Docker Desktop в
+    # режиме kind) не возьмёт старую копию образа с тем же тегом.
+    id=$(docker image inspect -f '{{.Id}}' "event-map/$s:$VERSION" | sed 's/^sha256://' | cut -c1-12)
+    docker tag "event-map/$s:$VERSION" "event-map/$s:$VERSION-$id"
+    eval "TAG_${s//-/_}=$VERSION-$id"
+    echo "  event-map/$s:$VERSION-$id"
   done
 fi
 if [ -n "${KIND_CLUSTER:-}" ]; then
   echo "== Загрузка образов в kind ($KIND_CLUSTER)"
-  for s in $SERVICES; do kind load docker-image "event-map/$s:$VERSION" --name "$KIND_CLUSTER" >/dev/null; done
+  for s in $SERVICES; do
+    v="TAG_${s//-/_}"; kind load docker-image "event-map/$s:${!v:-$VERSION}" --name "$KIND_CLUSTER" >/dev/null
+  done
 fi
 
 echo "== Namespace, Secret и ConfigMap"
@@ -47,20 +54,17 @@ kubectl -n "$NS" create configmap mongo-init --from-file=10-init-users.js=docker
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
 echo "== Манифесты k8s/"
-kubectl apply -f k8s/
-if [ "$VERSION" != "6.0.0" ]; then
-  for s in users-service events-service attendance-service frontend; do
-    kubectl -n "$NS" set image "deployment/$s" "$s=event-map/$s:$VERSION" >/dev/null
-  done
-fi
-
-if [ "${SKIP_BUILD:-0}" != 1 ]; then
-  # Тег образа тот же, а содержимое могло измениться: перезапускаем поды
-  # поочерёдно (rolling restart, без простоя), чтобы они взяли новый образ.
-  for d in users-service events-service attendance-service frontend; do
-    kubectl -n "$NS" rollout restart "deployment/$d" >/dev/null
-  done
-fi
+# В манифестах базовый тег 6.0.0; подставляем собранный тег прямо при применении,
+# чтобы под сразу запускался с нужным образом (без лишнего промежуточного rollout).
+SUBST=""
+for s in $SERVICES; do
+  v="TAG_${s//-/_}"
+  SUBST="$SUBST -e s#event-map/$s:6\\.0\\.0\$#event-map/$s:${!v:-$VERSION}#"
+done
+for f in k8s/*.yaml; do
+  # shellcheck disable=SC2086
+  sed $SUBST "$f" | kubectl apply -f -
+done
 
 echo "== Ожидание готовности"
 kubectl -n "$NS" rollout status statefulset/mongo --timeout=300s

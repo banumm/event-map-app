@@ -80,9 +80,13 @@ update() {
   echo "-- attendance-service до:"; pods attendance-service
   echo "-- версии events-service до:"; versions events
   docker build -q --build-arg APP_VERSION="$NEW_VERSION" -t "event-map/events-service:$NEW_VERSION" ./events-service >/dev/null
-  [ -n "${KIND_CLUSTER:-}" ] && kind load docker-image "event-map/events-service:$NEW_VERSION" --name "$KIND_CLUSTER" >/dev/null
+  local id tag
+  id=$(docker image inspect -f '{{.Id}}' "event-map/events-service:$NEW_VERSION" | sed 's/^sha256://' | cut -c1-12)
+  tag="$NEW_VERSION-$id"
+  docker tag "event-map/events-service:$NEW_VERSION" "event-map/events-service:$tag"
+  [ -n "${KIND_CLUSTER:-}" ] && kind load docker-image "event-map/events-service:$tag" --name "$KIND_CLUSTER" >/dev/null
   probe_start
-  kubectl -n "$NS" set image deployment/events-service "events-service=event-map/events-service:$NEW_VERSION"
+  kubectl -n "$NS" set image deployment/events-service "events-service=event-map/events-service:$tag"
   kubectl -n "$NS" rollout status deployment/events-service --timeout=180s
   sleep 2
   probe_stop
